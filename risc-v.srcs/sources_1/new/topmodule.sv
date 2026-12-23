@@ -138,7 +138,9 @@ module topmodule(
     
     // wire flush_ex   = IdEx_jump || (IdEx_branch && taken_branch  &&  IdEx_pred_taken && (alu_output != IdEx_pred_target)) || (IdEx_branch && taken_branch  && !IdEx_pred_taken) || (IdEx_branch && !taken_branch &&  IdEx_pred_taken);
 
-    wire flush_exma = (ExMa_jump && (!ExMa_pred_taken || (ExMa_alu_output != ExMa_pred_target))) || (ExMa_branch && ((ExMa_pred_taken != ExMa_taken_branch) || (ExMa_taken_branch && (ExMa_pred_target != ExMa_alu_output))));
+    wire [31:0] jump_target = ExMa_jump ? {ExMa_alu_output[31:1], 1'b0} : ExMa_alu_output;
+
+    wire flush_exma = (ExMa_jump && (!ExMa_pred_taken || (jump_target != ExMa_pred_target))) || (ExMa_branch && ((ExMa_pred_taken != ExMa_taken_branch) || (ExMa_taken_branch && (ExMa_pred_target != ExMa_alu_output))));
 
     assign flush = flush_exma;
 
@@ -163,15 +165,15 @@ module topmodule(
 
     //information fetch
     mux2 pred_pc(pc_add, btb_out, btb_hit && branch_pred, next_pc);
-    mux2 correct_pc(ExMa_pc_add, ExMa_alu_output, pcsel, pf_pc);
+    mux2 correct_pc(ExMa_pc_add, jump_target, pcsel, pf_pc);
     mux2 final_pc(next_pc, pf_pc, flush, f_pc);
 
     pc program_counter(clk, rst, pc_write, f_pc, pc_out);
     adder pc_4(pc_out, 32'd4, 1'b0, pc_add, pc_add_cout);
     imem_cache instruction_memory(clk, rst, pc_out, instr, icache_hit);
 
-    bpb branch_predictor(clk, rst, ExMa_taken_branch, ExMa_pc_out, ExMa_branch, pc_out, branch_pred);
-    btb branch_target_buffer(clk, rst, ExMa_alu_output, ExMa_pc_out, pc_out, ExMa_branch || ExMa_jump, btb_out, btb_hit);
+    bpb branch_predictor(clk, rst, ExMa_taken_branch, ExMa_pc_out, ExMa_branch && ExMa_write, pc_out, branch_pred);
+    btb branch_target_buffer(clk, rst, jump_target, ExMa_pc_out, pc_out, (ExMa_branch || ExMa_jump) && ExMa_write, btb_out, btb_hit);
 
     assign pred_target = btb_out;
 

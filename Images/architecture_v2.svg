@@ -42,10 +42,10 @@
     <text x="42" y="279">• ID-Registered Forwarding + mux4</text>
     <text x="42" y="301">• posedge RegFile + WB→ID Bypass</text>
     <text x="42" y="323">• Sync 3-Stage Flush (0 LUTAR-1)</text>
-    <text x="42" y="345">• 2,281 LUTs • 2,211 FFs • 0.142 W</text>
-    <text x="42" y="367">• Closed @ 160.0 MHz (WNS +0.089 ns)</text>
+    <text x="42" y="345">• 2,303 LUTs • 2,211 FFs • 0.140 W</text>
+    <text x="42" y="367">• Closed @ 160.0 MHz (WNS +0.003 ns)</text>
     <text x="42" y="389">• Artix-7 xc7a200tfbg676-2</text>
-    <text x="42" y="408" font-size="10.5" fill="#64748b">Vivado 2025.2 • CPI 1.346 • 97/97 PASS</text>
+    <text x="42" y="408" font-size="10.5" fill="#64748b">Vivado 2025.2 • CPI 1.350 • 97/97 PASS</text>
   </g>
 
   <!-- Left Sidebar: Legend -->
@@ -138,7 +138,7 @@
     <rect x="312" y="488" width="170" height="58" rx="8" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.6"/>
     <text x="397" y="509" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">I-Cache (16-entry)</text>
     <text x="397" y="525" text-anchor="middle" font-size="10" fill="#5b21b6">Direct-Mapped • LUT6 Tag</text>
-    <text x="397" y="539" text-anchor="middle" font-size="9.5" fill="#6d28d9">99.03% Hit Rate</text>
+    <text x="397" y="539" text-anchor="middle" font-size="9.5" fill="#6d28d9">98.98% Hit Rate</text>
 
     <!-- IMEM -->
     <rect x="326" y="564" width="142" height="40" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6"/>
@@ -331,7 +331,7 @@
     <text x="300" y="786">• 16-entry BTB: Valid, 26-bit Tag (3-bit LUT6), Target</text>
     <text x="300" y="808">• 16-entry BPB: 2-bit Saturating Counter</text>
     <text x="314" y="828" font-weight="600" fill="#78350f">00 (SNT)  ↔  01 (WNT)  ↔  10 (WT)  ↔  11 (ST)</text>
-    <text x="300" y="852">• Updated from EX/MEM on branches &amp; jumps</text>
+    <text x="300" y="852">• Updated on ExMa_write • JALR LSB cleared</text>
   </g>
 
   <!-- Card 2: Hazard & Cache Stall Unit -->
@@ -356,10 +356,10 @@
   <g font-size="11.5" fill="#14532d">
     <text x="1182" y="786">• EX/MEM → EX &amp; MEM/WB → EX (registered ID selects)</text>
     <text x="1182" y="808">• WB → ID (same-cycle posedge RegFile bypass)</text>
-    <text x="1182" y="830">• Benchmark: 3,367 retired • CPI 1.346 • 72 D$ writebacks</text>
-    <text x="1182" y="852">• Hit Rates: I$ 99.03% • D$ 88.30% (100% stores)</text>
+    <text x="1182" y="830">• Benchmark: 3,367 retired • CPI 1.350 • 72 D$ writebacks</text>
+    <text x="1182" y="852">• Hit Rates: I$ 98.98% • D$ 88.30% (100% stores)</text>
   </g>
 
   <!-- Footer -->
-  <text x="800" y="906" text-anchor="middle" font-size="11.5" fill="#64748b">Xilinx Artix-7 XC7A200T-2  •  Vivado 2025.2  •  160.0 MHz Timing Closed (WNS +0.089 ns, WHS +0.048 ns, 0 LUTAR-1)  •  github.com/spak1235/risc-v</text>
+  <text x="800" y="906" text-anchor="middle" font-size="11.5" fill="#64748b">Xilinx Artix-7 XC7A200T-2  •  Vivado 2025.2  •  160.0 MHz Timing Closed (WNS +0.003 ns, WHS +0.026 ns, 0 LUTAR-1)  •  github.com/spak1235/risc-v</text>
 </svg>

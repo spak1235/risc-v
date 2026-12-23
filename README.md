@@ -8,11 +8,11 @@ A fully synthesizable 32-bit RV32I RISC-V processor implemented in SystemVerilog
 
 ## Highlights
 
-- **160.0 MHz** timing closure (`6.250 ns`, **WNS `+0.089 ns`**, **WHS `+0.048 ns`**, `0` failing endpoints, est. **~162.3 MHz**) on Artix-7 XC7A200T-2 — up **+20.0%** from the initial `133.3 MHz` baseline
+- **160.0 MHz** timing closure (`6.250 ns`, **WNS `+0.003 ns`**, **WHS `+0.026 ns`**, `0` failing endpoints, est. **~160.1 MHz**) on Artix-7 XC7A200T-2 — up **+20.0%** from the initial `133.3 MHz` baseline
 - **`0` `LUTAR-1` warnings** (all pipeline flush/stall clears converted to synchronous resets)
 - **97 / 97** self-checking unit tests passing across 8 module testbenches
-- **3 / 3** golden architectural self-checks passing on a **3,367-instruction**, two-phase RV32I benchmark (`CPI = 1.346`, `IPC = 0.743`, **99.03%** I-cache hit rate, **88.30%** D-cache hit rate with **72** dirty writebacks)
-- **2,281 LUTs** (`1.70%`), **2,211 FFs** (`0.83%`), **0.142 W** total on-chip power
+- **3 / 3** golden architectural self-checks passing on a **3,367-instruction**, two-phase RV32I benchmark (`CPI = 1.350`, `IPC = 0.740`, **98.98%** I-cache hit rate, **88.30%** D-cache hit rate with **72** dirty writebacks)
+- **2,303 LUTs** (`1.72%`), **2,211 FFs** (`0.83%`), **0.140 W** total on-chip power
 
 ---
 
@@ -26,10 +26,11 @@ A fully synthesizable 32-bit RV32I RISC-V processor implemented in SystemVerilog
 - **Hazard & Flush Control:**
   - Load-use and `JALR`-load hazards freeze `PC`/`IF/ID` and insert a synchronous bubble into `ID/EX`.
   - Branch/jump misprediction resolution in **EX/MEM** (`flush_exma`) overrides load-use stalls on `pc_write` and synchronously flushes all 3 in-flight stages (`IF/ID`, `ID/EX`, `EX/MEM`).
+  - `JALR` target LSB masked to `0` (`jump_target = ExMa_jump ? {ExMa_alu_output[31:1], 1'b0} : ExMa_alu_output`) per the RV32I spec
 - **Dynamic Branch Prediction (1-Level Bimodal + BTB):**
   - 16-entry **BPB** (2-bit saturating counters: `00` SNT ↔ `01` WNT ↔ `10` WT ↔ `11` ST)
   - 16-entry **BTB** (valid bit, 26-bit tag with 3-bit-grouped LUT6 compare, predicted target)
-  - Trained from `EX/MEM` on branches and jumps
+  - Trained from `EX/MEM` gated by `ExMa_write` (prevents multi-updates during cache stalls)
 - **Caches:**
   - **I-Cache:** 16-entry direct-mapped, 1-word lines, 3-bit-grouped LUT6 tag compare
   - **D-Cache:** 16-entry direct-mapped **write-back**, `mem_req`-gated (`memread || memrw`), parallel **compare-then-mux** tag lookup (`line_hit[15:0]` → 16:1 1-bit mux), dirty eviction writebacks (`rep_valid`, `rep_addr`, `rep_data`)
@@ -93,15 +94,15 @@ A self-checking, pure RV32I benchmark (37 instructions, stops cleanly at `DONE`,
 | Metric | Value |
 | :--- | ---: |
 | Golden Self-Check (`x7`, `x10`, `x11`) | **3 / 3 PASS** (`3840`, `128`, `3140`) |
-| Total Cycles | `4,533` |
+| Total Cycles | `4,547` |
 | Retired Instructions | `3,367` |
-| **CPI / IPC** | **`1.346` / `0.743`** |
+| **CPI / IPC** | **`1.350` / `0.740`** |
 | Load-Use Stall Cycles | `397` |
-| Cache Stall Cycles | `130` (`42` I$, `88` D$) |
-| Pipeline Flushes | `219` |
+| Cache Stall Cycles | `132` (`44` I$, `88` D$) |
+| Pipeline Flushes | `223` |
 | Branches Executed | `653` |
-| Branch Prediction Accuracy | **`66.46%`** *(adversarial alternating even/odd branch + nested loops)* |
-| **I-Cache Hit Rate** | **`99.03%`** (`3,967 / 4,006`, `39` misses) |
+| Branch Prediction Accuracy | **`65.85%`** *(adversarial alternating even/odd branch + nested loops; `223` mispredictions)* |
+| **I-Cache Hit Rate** | **`98.98%`** (`3,977 / 4,018`, `41` misses) |
 | **D-Cache Hit Rate** | **`88.30%`** (`664 / 752`, `88` misses) |
 | D-Cache Load Hit Rate | `76.60%` (`288 / 376`, `88` misses) |
 | D-Cache Store Hit Rate | **`100.00%`** (`376 / 376`, `0` misses) |
@@ -122,25 +123,25 @@ A self-checking, pure RV32I benchmark (37 instructions, stops cleanly at `DONE`,
 | :--- | ---: |
 | Target Frequency | **160.0 MHz** |
 | Clock Period | `6.250 ns` |
-| Worst Setup Slack (WNS) | **`+0.089 ns`** |
+| Worst Setup Slack (WNS) | **`+0.003 ns`** |
 | Total Negative Slack (TNS) | `0.000 ns` (`0 / 6,721` failing) |
-| Worst Hold Slack (WHS) | **`+0.048 ns`** |
+| Worst Hold Slack (WHS) | **`+0.026 ns`** |
 | Total Hold Slack (THS) | `0.000 ns` (`0 / 6,721` failing) |
 | Worst Pulse Width Slack (WPWS) | `+1.995 ns` |
-| Estimated Max Frequency | **~162.3 MHz** |
+| Estimated Max Frequency | **~160.1 MHz** |
 | Timing Closure | **PASS** |
 
 ### Resource Utilization
 
 | Resource | Used | Available | Util% |
 | :--- | ---: | ---: | ---: |
-| Slice LUTs | `2,281` | `133,800` | `1.70%` |
-| — LUT as Logic | `1,981` | `133,800` | `1.48%` |
+| Slice LUTs | `2,303` | `133,800` | `1.72%` |
+| — LUT as Logic | `2,003` | `133,800` | `1.50%` |
 | — LUT as Memory (Distributed RAM) | `300` | `46,200` | `0.65%` |
 | Slice Registers (FFs) | `2,211` | `267,600` | `0.83%` |
 | F7 Muxes | `121` | `66,900` | `0.18%` |
 | F8 Muxes | `38` | `33,450` | `0.11%` |
-| Occupied Slices | `912` | `33,450` | `2.73%` |
+| Occupied Slices | `751` | `33,450` | `2.25%` |
 | Block RAM | `0` | `365` | `0.00%` |
 | DSPs | `0` | `740` | `0.00%` |
 
@@ -148,8 +149,8 @@ A self-checking, pure RV32I benchmark (37 instructions, stops cleanly at `DONE`,
 
 | Metric | Value |
 | :--- | ---: |
-| Total On-Chip Power | **`0.142 W`** |
-| Dynamic Power | `0.012 W` |
+| Total On-Chip Power | **`0.140 W`** |
+| Dynamic Power | `0.010 W` |
 | Device Static Power | `0.131 W` |
 | Junction Temperature | `25.3 °C` |
 
