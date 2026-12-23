@@ -22,6 +22,7 @@
 
 module ExMa(
     input clk, rst,
+    input clear,
     input [31:0] alu_output,
     input [31:0] datab,
     input memrw,
@@ -40,7 +41,7 @@ module ExMa(
     input jump,
     input ExMa_write,
     
-    output reg [31:0] ExMa_alu_output,
+    (* max_fanout = 32 *) output reg [31:0] ExMa_alu_output,
     output reg [31:0] ExMa_datab,
     output reg ExMa_memrw,
     output reg [2:0] ExMa_load_sel,
@@ -79,22 +80,42 @@ module ExMa(
         end
         else begin
             if(ExMa_write) begin
-                ExMa_alu_output <= alu_output;
-                ExMa_datab <= datab;
-                ExMa_memrw <= memrw;
-                ExMa_addrd <= addrd;
-                ExMa_regwen <= regwen;
-                ExMa_pc_add <= pc_add;
-                ExMa_pc_out <= pc_out;
-                ExMa_wbsel <= wbsel;
-                ExMa_taken_branch <= taken_branch;
-                ExMa_branch <= branch;
-                ExMa_memread <= memread;
-                ExMa_pred_taken <= pred_taken;
-                ExMa_pred_target <= pred_target;
-                ExMa_load_sel <= load_sel;
-                ExMa_store_sel <= store_sel;
-                ExMa_jump <= jump;
+                if(clear) begin
+                    ExMa_alu_output <= 32'd0;
+                    ExMa_datab <= 32'd0;
+                    ExMa_memrw <= 1'b0;
+                    ExMa_addrd <= 5'd0;
+                    ExMa_regwen <= 1'b0;
+                    ExMa_pc_add <= 32'd0;
+                    ExMa_pc_out <= 32'd0;
+                    ExMa_wbsel <= 2'b00;
+                    ExMa_taken_branch <= 1'b0;
+                    ExMa_branch <= 1'b0;
+                    ExMa_memread <= 1'b0;
+                    ExMa_pred_taken <= 1'b0;
+                    ExMa_pred_target <= 32'd0;
+                    ExMa_load_sel <= 3'b000;
+                    ExMa_store_sel <= 2'b00;
+                    ExMa_jump <= 1'b0;
+                end
+                else begin
+                    ExMa_alu_output <= alu_output;
+                    ExMa_datab <= datab;
+                    ExMa_memrw <= memrw;
+                    ExMa_addrd <= addrd;
+                    ExMa_regwen <= regwen;
+                    ExMa_pc_add <= pc_add;
+                    ExMa_pc_out <= pc_out;
+                    ExMa_wbsel <= wbsel;
+                    ExMa_taken_branch <= taken_branch;
+                    ExMa_branch <= branch;
+                    ExMa_memread <= memread;
+                    ExMa_pred_taken <= pred_taken;
+                    ExMa_pred_target <= pred_target;
+                    ExMa_load_sel <= load_sel;
+                    ExMa_store_sel <= store_sel;
+                    ExMa_jump <= jump;
+                end
             end
         end
     end

@@ -1,0 +1,365 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 940" width="1600" height="940" font-family="Inter, 'Segoe UI', Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="arrBlk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L10,5 L0,9 z" fill="#1e293b"/>
+    </marker>
+    <marker id="arrBlu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L10,5 L0,9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrGrn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L10,5 L0,9 z" fill="#16a34a"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L10,5 L0,9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrPur" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L10,5 L0,9 z" fill="#7c3aed"/>
+    </marker>
+    <filter id="sh" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1600" height="940" fill="#ffffff"/>
+
+  <!-- Header -->
+  <text x="800" y="50" text-anchor="middle" font-size="30" font-weight="800" fill="#0f172a" letter-spacing="0.8">RV32I 5-STAGE PIPELINED RISC-V PROCESSOR</text>
+  <text x="800" y="78" text-anchor="middle" font-size="14.5" font-weight="500" fill="#475569">Dynamic Branch Prediction  •  Direct-Mapped I$/D$ Caches  •  ID-Registered Forwarding + mux4  •  160 MHz @ Artix-7 XC7A200T-2</text>
+
+  <!-- Left Sidebar: Specifications -->
+  <g filter="url(#sh)">
+    <rect x="24" y="106" width="232" height="318" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  </g>
+  <text x="42" y="135" font-size="12.5" font-weight="800" fill="#0f172a" letter-spacing="0.6">KEY SPECIFICATIONS</text>
+  <line x1="42" y1="145" x2="238" y2="145" stroke="#e2e8f0" stroke-width="1.5"/>
+  <g font-size="11.5" fill="#334155">
+    <text x="42" y="169">• RV32I Base Integer ISA</text>
+    <text x="42" y="191">• 5-Stage Pipeline (IF/ID/EX/MEM/WB)</text>
+    <text x="42" y="213">• 16-Entry BTB + 16-Entry 2-bit BPB</text>
+    <text x="42" y="235">• 16-Entry Direct-Mapped I-Cache</text>
+    <text x="42" y="257">• 16-Entry Write-Back D-Cache</text>
+    <text x="42" y="279">• ID-Registered Forwarding + mux4</text>
+    <text x="42" y="301">• posedge RegFile + WB→ID Bypass</text>
+    <text x="42" y="323">• Sync 3-Stage Flush (0 LUTAR-1)</text>
+    <text x="42" y="345">• 2,281 LUTs • 2,211 FFs • 0.142 W</text>
+    <text x="42" y="367">• Closed @ 160.0 MHz (WNS +0.089 ns)</text>
+    <text x="42" y="389">• Artix-7 xc7a200tfbg676-2</text>
+    <text x="42" y="408" font-size="10.5" fill="#64748b">Vivado 2025.2 • CPI 1.346 • 97/97 PASS</text>
+  </g>
+
+  <!-- Left Sidebar: Legend -->
+  <g filter="url(#sh)">
+    <rect x="24" y="444" width="232" height="214" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  </g>
+  <text x="42" y="473" font-size="12.5" font-weight="800" fill="#0f172a" letter-spacing="0.6">SIGNAL LEGEND</text>
+  <line x1="42" y1="483" x2="238" y2="483" stroke="#e2e8f0" stroke-width="1.5"/>
+  <g font-size="12" fill="#334155">
+    <line x1="42" y1="510" x2="88" y2="510" stroke="#1e293b" stroke-width="2.2" marker-end="url(#arrBlk)"/>
+    <text x="98" y="514">Data Path</text>
+
+    <line x1="42" y1="540" x2="88" y2="540" stroke="#2563eb" stroke-width="2.2" marker-end="url(#arrBlu)"/>
+    <text x="98" y="544">Control / Sync Flush</text>
+
+    <line x1="42" y1="570" x2="88" y2="570" stroke="#16a34a" stroke-width="2.2" marker-end="url(#arrGrn)"/>
+    <text x="98" y="574">Forwarding / Bypass</text>
+
+    <line x1="42" y1="600" x2="88" y2="600" stroke="#dc2626" stroke-width="2.2" marker-end="url(#arrRed)"/>
+    <text x="98" y="604">Branch / PC Redirect</text>
+
+    <line x1="42" y1="630" x2="88" y2="630" stroke="#7c3aed" stroke-width="2.2" marker-end="url(#arrPur)"/>
+    <text x="98" y="634">Memory / Cache Path</text>
+  </g>
+
+  <!-- ==================== 5 STAGE COLUMNS ==================== -->
+  <!-- Stage 1: IF -->
+  <rect x="278" y="106" width="222" height="596" rx="14" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.8"/>
+  <text x="389" y="133" text-anchor="middle" font-size="14" font-weight="800" fill="#1d4ed8">IF — Instruction Fetch</text>
+
+  <!-- Stage 2: ID -->
+  <rect x="546" y="106" width="222" height="596" rx="14" fill="#f0fdf4" stroke="#4ade80" stroke-width="1.8"/>
+  <text x="657" y="133" text-anchor="middle" font-size="14" font-weight="800" fill="#15803d">ID — Instruction Decode</text>
+
+  <!-- Stage 3: EX -->
+  <rect x="814" y="106" width="226" height="596" rx="14" fill="#fffbeb" stroke="#fbbf24" stroke-width="1.8"/>
+  <text x="927" y="133" text-anchor="middle" font-size="14" font-weight="800" fill="#b45309">EX — Execute</text>
+
+  <!-- Stage 4: MEM -->
+  <rect x="1086" y="106" width="226" height="596" rx="14" fill="#fef2f2" stroke="#f87171" stroke-width="1.8"/>
+  <text x="1199" y="133" text-anchor="middle" font-size="14" font-weight="800" fill="#b91c1c">MEM — Memory Access</text>
+
+  <!-- Stage 5: WB -->
+  <rect x="1358" y="106" width="218" height="596" rx="14" fill="#f5f3ff" stroke="#a78bfa" stroke-width="1.8"/>
+  <text x="1467" y="133" text-anchor="middle" font-size="14" font-weight="800" fill="#6d28d9">WB — Write Back</text>
+
+  <!-- ==================== PIPELINE REGISTER BARS ==================== -->
+  <!-- Ended cleanly at y=602 so the sync-flush bus (y=624) taps their bottoms without crossing text -->
+  <!-- IF/ID -->
+  <rect x="508" y="150" width="30" height="452" rx="5" fill="#e2e8f0" stroke="#334155" stroke-width="1.8"/>
+  <text x="523" y="376" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a" transform="rotate(-90 523 376)">IF / ID   (Sync Flush)</text>
+
+  <!-- ID/EX -->
+  <rect x="776" y="150" width="30" height="452" rx="5" fill="#e2e8f0" stroke="#334155" stroke-width="1.8"/>
+  <text x="791" y="376" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a" transform="rotate(-90 791 376)">ID / EX   (Sync Clear)</text>
+
+  <!-- EX/MEM -->
+  <rect x="1048" y="150" width="30" height="452" rx="5" fill="#e2e8f0" stroke="#334155" stroke-width="1.8"/>
+  <text x="1063" y="376" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a" transform="rotate(-90 1063 376)">EX / MEM   (Sync Clear)</text>
+
+  <!-- MEM/WB -->
+  <rect x="1320" y="150" width="30" height="452" rx="5" fill="#e2e8f0" stroke="#334155" stroke-width="1.8"/>
+  <text x="1335" y="376" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a" transform="rotate(-90 1335 376)">MEM / WB</text>
+
+  <!-- ==================== IF STAGE BLOCKS ==================== -->
+  <g filter="url(#sh)">
+    <rect x="336" y="160" width="118" height="42" rx="8" fill="#ffffff" stroke="#1e293b" stroke-width="1.6"/>
+    <text x="395" y="179" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">PC</text>
+    <text x="395" y="194" text-anchor="middle" font-size="10" fill="#475569">max_fanout = 32</text>
+
+    <rect x="336" y="220" width="118" height="36" rx="8" fill="#ffffff" stroke="#1e293b" stroke-width="1.6"/>
+    <text x="395" y="242" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">PC + 4 Adder</text>
+
+    <!-- PC Mux -->
+    <polygon points="340,278 450,292 450,336 340,350" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="395" y="310" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e3a8a">PC Mux</text>
+    <text x="395" y="325" text-anchor="middle" font-size="9.5" fill="#1e40af">PC+4 / BTB / pf_pc</text>
+
+    <!-- BTB -->
+    <rect x="312" y="368" width="170" height="48" rx="8" fill="#ffffff" stroke="#1e293b" stroke-width="1.6"/>
+    <text x="397" y="388" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">BTB (16-entry)</text>
+    <text x="397" y="404" text-anchor="middle" font-size="10" fill="#475569">26-bit Tag (3-bit LUT6)</text>
+
+    <!-- BPB -->
+    <rect x="312" y="428" width="170" height="46" rx="8" fill="#ffffff" stroke="#1e293b" stroke-width="1.6"/>
+    <text x="397" y="448" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">BPB (16-entry, 2-bit)</text>
+    <text x="397" y="464" text-anchor="middle" font-size="10" fill="#475569">Saturating Counter FSM</text>
+
+    <!-- I-Cache -->
+    <rect x="312" y="488" width="170" height="58" rx="8" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.6"/>
+    <text x="397" y="509" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">I-Cache (16-entry)</text>
+    <text x="397" y="525" text-anchor="middle" font-size="10" fill="#5b21b6">Direct-Mapped • LUT6 Tag</text>
+    <text x="397" y="539" text-anchor="middle" font-size="9.5" fill="#6d28d9">99.03% Hit Rate</text>
+
+    <!-- IMEM -->
+    <rect x="326" y="564" width="142" height="40" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6"/>
+    <text x="397" y="588" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">IMEM (256 × 32)</text>
+  </g>
+
+  <!-- IF Internal Wires (cleanly separated: black PC bus at x=288, red redirect bus at x=300) -->
+  <line x1="395" y1="202" x2="395" y2="219" stroke="#1e293b" stroke-width="1.8" marker-end="url(#arrBlk)"/>
+  <line x1="395" y1="256" x2="395" y2="284" stroke="#1e293b" stroke-width="1.8" marker-end="url(#arrBlk)"/>
+  <polyline points="336,181 288,181 288,517 311,517" fill="none" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+  <line x1="288" y1="392" x2="311" y2="392" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+  <line x1="288" y1="451" x2="311" y2="451" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+  <line x1="397" y1="546" x2="397" y2="563" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arrPur)"/>
+  <!-- PC Mux -> PC -->
+  <polyline points="450,314 488,314 488,181 455,181" fill="none" stroke="#1e293b" stroke-width="1.8" marker-end="url(#arrBlk)"/>
+  <!-- BTB -> PC Mux -->
+  <polyline points="482,382 493,382 493,300 451,300" fill="none" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arrRed)"/>
+  <!-- IF -> IF/ID -->
+  <line x1="482" y1="517" x2="507" y2="517" stroke="#1e293b" stroke-width="1.8" marker-end="url(#arrBlk)"/>
+  <line x1="482" y1="400" x2="507" y2="400" stroke="#1e293b" stroke-width="1.4" marker-end="url(#arrBlk)"/>
+  <line x1="482" y1="451" x2="507" y2="451" stroke="#1e293b" stroke-width="1.4" marker-end="url(#arrBlk)"/>
+  <line x1="454" y1="238" x2="507" y2="238" stroke="#1e293b" stroke-width="1.4" marker-end="url(#arrBlk)"/>
+  <line x1="454" y1="172" x2="507" y2="172" stroke="#1e293b" stroke-width="1.4" marker-end="url(#arrBlk)"/>
+
+  <!-- ==================== ID STAGE BLOCKS ==================== -->
+  <g filter="url(#sh)">
+    <rect x="564" y="164" width="186" height="88" rx="8" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/>
+    <text x="657" y="186" text-anchor="middle" font-size="12.5" font-weight="700" fill="#14532d">Control Unit</text>
+    <text x="657" y="204" text-anchor="middle" font-size="10" fill="#334155">opcode / funct3 / funct7</text>
+    <text x="657" y="220" text-anchor="middle" font-size="10" fill="#334155">asel, bsel, alusel, memread</text>
+    <text x="657" y="236" text-anchor="middle" font-size="10" fill="#334155">memrw, wbsel, load/store_sel</text>
+
+    <rect x="564" y="274" width="186" height="56" rx="8" fill="#ffffff" stroke="#1e293b" stroke-width="1.6"/>
+    <text x="657" y="298" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">Imm Gen</text>
+    <text x="657" y="316" text-anchor="middle" font-size="10" fill="#475569">I / S / B / U / J Sign-Extend</text>
+
+    <rect x="564" y="352" width="186" height="96" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+    <text x="657" y="378" text-anchor="middle" font-size="12.5" font-weight="700" fill="#14532d">Register File</text>
+    <text x="657" y="396" text-anchor="middle" font-size="10.5" fill="#166534">32 × 32-bit • x0 = 0</text>
+    <text x="657" y="414" text-anchor="middle" font-size="10.5" font-weight="600" fill="#166534">posedge clk Write</text>
+    <text x="657" y="432" text-anchor="middle" font-size="10" fill="#15803d">Internal WB→ID Bypass</text>
+
+    <rect x="564" y="472" width="186" height="114" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="1.8"/>
+    <text x="657" y="495" text-anchor="middle" font-size="12" font-weight="800" fill="#14532d">Forwarding Select</text>
+    <text x="657" y="513" text-anchor="middle" font-size="10" fill="#334155">Pre-computed in ID:</text>
+    <text x="657" y="531" text-anchor="middle" font-size="10" fill="#334155">rs1/rs2 vs ID/EX.rd, EX/MEM.rd</text>
+    <text x="657" y="551" text-anchor="middle" font-size="10" font-weight="600" fill="#15803d">forwardA/B  &amp;</text>
+    <text x="657" y="567" text-anchor="middle" font-size="10" font-weight="600" fill="#15803d">alu_asel/bsel (with asel/bsel)</text>
+  </g>
+
+  <!-- ID Wires -->
+  <line x1="538" y1="208" x2="563" y2="208" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+  <line x1="538" y1="302" x2="563" y2="302" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+  <line x1="538" y1="400" x2="563" y2="400" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+  <line x1="538" y1="517" x2="563" y2="517" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+  <line x1="750" y1="208" x2="775" y2="208" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arrBlu)"/>
+  <line x1="750" y1="302" x2="775" y2="302" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+  <line x1="750" y1="400" x2="775" y2="400" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+  <line x1="750" y1="529" x2="775" y2="529" stroke="#16a34a" stroke-width="1.8" marker-end="url(#arrGrn)"/>
+  <!-- asel/bsel dashed blue to Forwarding Select -->
+  <polyline points="657,252 657,263 553,263 553,558 563,558" fill="none" stroke="#2563eb" stroke-width="1.3" stroke-dasharray="4,3" marker-end="url(#arrBlu)"/>
+
+  <!-- ==================== EX STAGE BLOCKS ==================== -->
+  <g filter="url(#sh)">
+    <!-- Parallel mux3 for branch/store -->
+    <polygon points="834,180 906,194 906,258 834,272" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+    <text x="870" y="218" text-anchor="middle" font-size="11" font-weight="700" fill="#78350f">mux3 ×2</text>
+    <text x="870" y="233" text-anchor="middle" font-size="9.5" fill="#92400e">a_selin</text>
+    <text x="870" y="246" text-anchor="middle" font-size="9.5" fill="#92400e">b_selin</text>
+
+    <!-- Branch Comparator -->
+    <rect x="926" y="190" width="102" height="72" rx="8" fill="#ffffff" stroke="#b45309" stroke-width="1.6"/>
+    <text x="977" y="214" text-anchor="middle" font-size="11" font-weight="700" fill="#78350f">Branch</text>
+    <text x="977" y="229" text-anchor="middle" font-size="11" font-weight="700" fill="#78350f">Comparator</text>
+    <text x="977" y="246" text-anchor="middle" font-size="9" fill="#92400e">beq/bne/blt/bge</text>
+    <text x="977" y="256" text-anchor="middle" font-size="9" fill="#92400e">bltu / bgeu</text>
+
+    <!-- Folded mux4 for ALU inputs -->
+    <polygon points="834,332 908,350 908,438 834,456" fill="#fde68a" stroke="#b45309" stroke-width="1.8"/>
+    <text x="871" y="382" text-anchor="middle" font-size="11.5" font-weight="800" fill="#78350f">mux4 ×2</text>
+    <text x="871" y="398" text-anchor="middle" font-size="9.2" fill="#92400e">reg / EX-MEM</text>
+    <text x="871" y="411" text-anchor="middle" font-size="9.2" fill="#92400e">WB / PC,Imm</text>
+
+    <!-- ALU -->
+    <polygon points="932,334 1026,356 1026,434 932,456 932,408 952,395 932,382" fill="#ffffff" stroke="#b45309" stroke-width="1.8"/>
+    <text x="985" y="385" text-anchor="middle" font-size="13" font-weight="800" fill="#78350f">ALU</text>
+    <text x="985" y="402" text-anchor="middle" font-size="9.2" fill="#92400e">add / sub / logic</text>
+    <text x="985" y="415" text-anchor="middle" font-size="9.2" fill="#92400e">shift / slt / sltu</text>
+
+    <!-- Registered selects note -->
+    <rect x="832" y="502" width="194" height="58" rx="8" fill="#fef3c7" stroke="#16a34a" stroke-width="1.4"/>
+    <text x="929" y="524" text-anchor="middle" font-size="10.5" font-weight="700" fill="#14532d">Registered in ID/EX</text>
+    <text x="929" y="540" text-anchor="middle" font-size="9.8" fill="#166534">IdEx_forwardA/B • IdEx_alu_asel/bsel</text>
+    <text x="929" y="553" text-anchor="middle" font-size="9.2" fill="#166534">(max_fanout = 16)</text>
+  </g>
+
+  <!-- EX Wires -->
+  <line x1="806" y1="226" x2="833" y2="226" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+  <line x1="906" y1="226" x2="925" y2="226" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+  <line x1="1028" y1="226" x2="1047" y2="226" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arrRed)"/>
+  <text x="1038" y="217" text-anchor="middle" font-size="8.2" fill="#b91c1c">taken</text>
+  <!-- b_selin store data to EX/MEM -->
+  <polyline points="906,248 916,248 916,288 1047,288" fill="none" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+  <text x="980" y="282" text-anchor="middle" font-size="9.5" fill="#334155">Store Data (fwd)</text>
+
+  <line x1="806" y1="395" x2="833" y2="395" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+  <line x1="908" y1="395" x2="931" y2="395" stroke="#1e293b" stroke-width="1.8" marker-end="url(#arrBlk)"/>
+  <line x1="1026" y1="395" x2="1047" y2="395" stroke="#1e293b" stroke-width="1.8" marker-end="url(#arrBlk)"/>
+  <!-- Registered sel -> mux4 bottom -->
+  <line x1="806" y1="531" x2="831" y2="531" stroke="#16a34a" stroke-width="1.6" marker-end="url(#arrGrn)"/>
+  <line x1="886" y1="502" x2="886" y2="444" stroke="#16a34a" stroke-width="1.5" marker-end="url(#arrGrn)"/>
+
+  <!-- ==================== MEM STAGE BLOCKS ==================== -->
+  <g filter="url(#sh)">
+    <rect x="1104" y="182" width="190" height="106" rx="8" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.8"/>
+    <text x="1199" y="206" text-anchor="middle" font-size="12" font-weight="800" fill="#4c1d95">Write-Back D-Cache</text>
+    <text x="1199" y="223" text-anchor="middle" font-size="10" fill="#5b21b6">16-entry Direct-Mapped</text>
+    <text x="1199" y="239" text-anchor="middle" font-size="9.8" fill="#5b21b6">Compare-Then-Mux Tag Lookup</text>
+    <text x="1199" y="255" text-anchor="middle" font-size="9.8" fill="#5b21b6">mem_req-gated • Dirty WB</text>
+    <text x="1199" y="274" text-anchor="middle" font-size="9.8" font-weight="700" fill="#6d28d9">88.30% Hit Rate (72 WBs)</text>
+
+    <rect x="1122" y="328" width="154" height="50" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6"/>
+    <text x="1199" y="350" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">DMEM (256 × 32)</text>
+    <text x="1199" y="366" text-anchor="middle" font-size="9.5" fill="#6d28d9">rep_valid / rep_addr / rep_data</text>
+
+    <rect x="1104" y="424" width="190" height="92" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.8"/>
+    <text x="1199" y="449" text-anchor="middle" font-size="12" font-weight="800" fill="#991b1b">Branch / Jump Resolve</text>
+    <text x="1199" y="467" text-anchor="middle" font-size="10.2" font-weight="600" fill="#b91c1c">(flush_exma)</text>
+    <text x="1199" y="485" text-anchor="middle" font-size="9.8" fill="#334155">pred_taken / pred_target</text>
+    <text x="1199" y="500" text-anchor="middle" font-size="9.8" fill="#334155">vs actual outcome in EX/MEM</text>
+  </g>
+
+  <!-- MEM Wires -->
+  <line x1="1078" y1="235" x2="1103" y2="235" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arrPur)"/>
+  <line x1="1199" y1="288" x2="1199" y2="327" stroke="#7c3aed" stroke-width="1.8" marker-start="url(#arrPur)" marker-end="url(#arrPur)"/>
+  <line x1="1294" y1="235" x2="1319" y2="235" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arrPur)"/>
+  <!-- ALU Result bypass to MEM/WB -->
+  <line x1="1078" y1="395" x2="1319" y2="395" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+  <text x="1199" y="410" text-anchor="middle" font-size="9.5" fill="#475569">ExMa_alu_output • ExMa_pc_add</text>
+
+  <!-- Blue Sync Flush wire (y=624, cleanly below all pipeline register bars ending at y=602) -->
+  <polyline points="1104,470 1094,470 1094,624 523,624" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="5,3"/>
+  <line x1="1063" y1="624" x2="1063" y2="603" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arrBlu)"/>
+  <line x1="791" y1="624" x2="791" y2="603" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arrBlu)"/>
+  <line x1="523" y1="624" x2="523" y2="603" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arrBlu)"/>
+  <text x="927" y="618" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1d4ed8">flush_exma (3-stage sync flush)</text>
+
+  <!-- Red Redirect from Branch/Jump Resolve back to IF PC Mux + BTB/BPB (y=654, x=300) -->
+  <polyline points="1199,516 1199,654 300,654 300,326 339,326" fill="none" stroke="#dc2626" stroke-width="2" marker-end="url(#arrRed)"/>
+  <line x1="300" y1="406" x2="311" y2="406" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arrRed)"/>
+  <line x1="300" y1="464" x2="311" y2="464" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arrRed)"/>
+  <text x="760" y="648" text-anchor="middle" font-size="10" font-weight="700" fill="#b91c1c">pf_pc (redirect)  •  BTB / BPB Update from EX/MEM</text>
+
+  <!-- Green EX/MEM Forwarding bus cleanly routed above blocks at y=162 and down x=822 -->
+  <polyline points="1078,395 1078,162 822,162 822,344 833,344" fill="none" stroke="#16a34a" stroke-width="1.8" marker-end="url(#arrGrn)"/>
+  <line x1="870" y1="162" x2="870" y2="186" stroke="#16a34a" stroke-width="1.6" marker-end="url(#arrGrn)"/>
+  <text x="952" y="156" text-anchor="middle" font-size="9.2" font-weight="700" fill="#15803d">EX/MEM → EX Forward</text>
+
+  <!-- ==================== WB STAGE BLOCKS ==================== -->
+  <g filter="url(#sh)">
+    <polygon points="1408,298 1518,320 1518,452 1408,474" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.8"/>
+    <text x="1463" y="378" text-anchor="middle" font-size="13" font-weight="800" fill="#4c1d95">WB Mux</text>
+    <text x="1463" y="395" text-anchor="middle" font-size="10.5" fill="#5b21b6">(3:1)</text>
+    <text x="1463" y="412" text-anchor="middle" font-size="9.5" fill="#6d28d9">ALU / Mem / PC+4</text>
+
+    <rect x="1400" y="518" width="126" height="46" rx="8" fill="#ffffff" stroke="#6d28d9" stroke-width="1.6"/>
+    <text x="1463" y="538" text-anchor="middle" font-size="11.5" font-weight="700" fill="#4c1d95">rout[31:0]</text>
+    <text x="1463" y="553" text-anchor="middle" font-size="9.5" fill="#6d28d9">Writeback Output</text>
+  </g>
+
+  <!-- WB Wires -->
+  <polyline points="1350,235 1378,235 1378,342 1407,342" fill="none" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arrPur)"/>
+  <line x1="1350" y1="395" x2="1407" y2="395" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+  <line x1="1350" y1="438" x2="1407" y2="438" stroke="#1e293b" stroke-width="1.4" marker-end="url(#arrBlk)"/>
+  <polyline points="1518,386 1546,386 1546,541 1527,541" fill="none" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+
+  <!-- Green WB Forwarding / Bypass Bus (routes cleanly up x=760 into right side of RegFile, zero box overlap) -->
+  <polyline points="1546,386 1546,684 760,684 760,434 751,434" fill="none" stroke="#16a34a" stroke-width="1.9" marker-end="url(#arrGrn)"/>
+  <line x1="852" y1="684" x2="852" y2="452" stroke="#16a34a" stroke-width="1.6" marker-end="url(#arrGrn)"/>
+  <text x="1199" y="677" text-anchor="middle" font-size="9.8" font-weight="700" fill="#15803d">wb  (WB → EX forwarding  &amp;  WB → ID RegFile bypass)</text>
+
+  <!-- ==================== BOTTOM SUMMARY CARDS ==================== -->
+  <!-- Card 1: Branch Prediction -->
+  <g filter="url(#sh)">
+    <rect x="278" y="724" width="414" height="148" rx="12" fill="#fffbeb" stroke="#fbbf24" stroke-width="1.6"/>
+  </g>
+  <text x="300" y="752" font-size="13" font-weight="800" fill="#92400e" letter-spacing="0.5">BRANCH PREDICTION (1-LEVEL BIMODAL + BTB)</text>
+  <line x1="300" y1="762" x2="670" y2="762" stroke="#fde68a" stroke-width="1.5"/>
+  <g font-size="11.5" fill="#451a03">
+    <text x="300" y="786">• 16-entry BTB: Valid, 26-bit Tag (3-bit LUT6), Target</text>
+    <text x="300" y="808">• 16-entry BPB: 2-bit Saturating Counter</text>
+    <text x="314" y="828" font-weight="600" fill="#78350f">00 (SNT)  ↔  01 (WNT)  ↔  10 (WT)  ↔  11 (ST)</text>
+    <text x="300" y="852">• Updated from EX/MEM on branches &amp; jumps</text>
+  </g>
+
+  <!-- Card 2: Hazard & Cache Stall Unit -->
+  <g filter="url(#sh)">
+    <rect x="712" y="724" width="428" height="148" rx="12" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.6"/>
+  </g>
+  <text x="734" y="752" font-size="13" font-weight="800" fill="#1e40af" letter-spacing="0.5">HAZARD &amp; CACHE STALL UNIT</text>
+  <line x1="734" y1="762" x2="1118" y2="762" stroke="#bfdbfe" stroke-width="1.5"/>
+  <g font-size="11.5" fill="#1e293b">
+    <text x="734" y="786">• Load-Use &amp; JALR-Load Stall → freezes PC/IF-ID, clears ID/EX</text>
+    <text x="734" y="808">• Cache Stall: !icache_hit || (!dcache_hit &amp;&amp; mem_req)</text>
+    <text x="734" y="830">• Split IfId_en / IfId_write → 7 logic levels on CE path</text>
+    <text x="734" y="852">• pc_write = ((!stall) || flush) &amp;&amp; (!cache_stall)</text>
+  </g>
+
+  <!-- Card 3: Forwarding & Timing Results -->
+  <g filter="url(#sh)">
+    <rect x="1160" y="724" width="416" height="148" rx="12" fill="#f0fdf4" stroke="#4ade80" stroke-width="1.6"/>
+  </g>
+  <text x="1182" y="752" font-size="13" font-weight="800" fill="#166534" letter-spacing="0.5">FORWARDING &amp; VERIFIED STATS</text>
+  <line x1="1182" y1="762" x2="1554" y2="762" stroke="#bbf7d0" stroke-width="1.5"/>
+  <g font-size="11.5" fill="#14532d">
+    <text x="1182" y="786">• EX/MEM → EX &amp; MEM/WB → EX (registered ID selects)</text>
+    <text x="1182" y="808">• WB → ID (same-cycle posedge RegFile bypass)</text>
+    <text x="1182" y="830">• Benchmark: 3,367 retired • CPI 1.346 • 72 D$ writebacks</text>
+    <text x="1182" y="852">• Hit Rates: I$ 99.03% • D$ 88.30% (100% stores)</text>
+  </g>
+
+  <!-- Footer -->
+  <text x="800" y="906" text-anchor="middle" font-size="11.5" fill="#64748b">Xilinx Artix-7 XC7A200T-2  •  Vivado 2025.2  •  160.0 MHz Timing Closed (WNS +0.089 ns, WHS +0.048 ns, 0 LUTAR-1)  •  github.com/spak1235/risc-v</text>
+</svg>

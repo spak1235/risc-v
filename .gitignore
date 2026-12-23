@@ -1,0 +1,40 @@
+# Vivado generated directories
+.Xil/
+*.cache/
+*.hw/
+*.ip_user_files/
+*.runs/
+*.sim/
+*.gen/
+*.tmp/
+*.hbs/
+risc-v.srcs/utils_1/
+
+# Vivado logs, journals, reports, and checkpoints
+*.log
+*.jou
+*.str
+*.pb
+*.rpt
+*.rpx
+*.dcp
+*.wdb
+*.vcd
+*.bit
+*.ltx
+*.mmi
+*.backup.*
+tight_setup_hold_pins.txt
+
+# Local scratch / superseded drafts (kept on disk, not tracked)
+README.pdf
+Images/architecture_v2.jpg
+risc-v.srcs/sources_1/new/instruction_mem_backup.mem
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~

@@ -94,6 +94,9 @@ module topmodule(
 
 
     wire [1:0] forwardA, forwardB;
+    wire [1:0] IdEx_forwardA, IdEx_forwardB;
+    wire [1:0] alu_asel, alu_bsel;
+    wire [1:0] IdEx_alu_asel, IdEx_alu_bsel;
     //memory access initialisation
     wire ExMa_write;
     wire [31:0] ExMa_alu_output;
@@ -139,19 +142,21 @@ module topmodule(
 
     assign flush = flush_exma;
 
-    assign forwardA_ex = ExMa_regwen && (ExMa_addrd != 5'd0) && (IdEx_addra==ExMa_addrd) && !ExMa_memread;
-    assign forwardB_ex = ExMa_regwen && (ExMa_addrd != 5'd0) && (IdEx_addrb==ExMa_addrd) && !ExMa_memread;
-    assign forwardA_ma = MaWb_regwen && (MaWb_addrd != 5'd0) && (IdEx_addra==MaWb_addrd);
-    assign forwardB_ma = MaWb_regwen && (MaWb_addrd != 5'd0) && (IdEx_addrb==MaWb_addrd);
+    assign forwardA_ex = IdEx_regwen && (IdEx_addrd != 5'd0) && (IfId_instr[19:15]==IdEx_addrd) && !IdEx_memread;
+    assign forwardB_ex = IdEx_regwen && (IdEx_addrd != 5'd0) && (IfId_instr[24:20]==IdEx_addrd) && !IdEx_memread;
+    assign forwardA_ma = ExMa_regwen && (ExMa_addrd != 5'd0) && (IfId_instr[19:15]==ExMa_addrd);
+    assign forwardB_ma = ExMa_regwen && (ExMa_addrd != 5'd0) && (IfId_instr[24:20]==ExMa_addrd);
     assign forwardA = (forwardA_ex) ? 2'b01 : (forwardA_ma) ? 2'b10 : 2'b00;
     assign forwardB = (forwardB_ex) ? 2'b01 : (forwardB_ma) ? 2'b10 : 2'b00;
+    assign alu_asel = (asel) ? 2'b11 : forwardA;
+    assign alu_bsel = (bsel) ? 2'b11 : forwardB;
 
-    assign cache_stall = !icache_hit || ((!dcache_hit)&&((ExMa_wbsel==2'b01)||(ExMa_memrw==1'b1)));
+    assign cache_stall = !icache_hit || ((!dcache_hit)&&(ExMa_memread||ExMa_memrw));
     assign jalr_load_hazard = (IfId_instr[6:0] == 7'b1100111) && ExMa_memread && (ExMa_addrd != 5'd0) && (ExMa_addrd == IfId_instr[19:15]);
     assign stall = (IdEx_memread && ((IdEx_addrd == IfId_instr[19:15]) || (IdEx_addrd == IfId_instr[24:20])) && (IdEx_addrd != 5'd0)) || jalr_load_hazard;
 
-    assign pc_write  = (!stall) && (!cache_stall);
-    assign IfId_write  = (!stall) && (!cache_stall);
+    assign pc_write  = ((!stall) || flush) && (!cache_stall);
+    assign IfId_write  = (!stall);
     assign IdEx_write  = (!cache_stall);
     assign ExMa_write  = (!cache_stall);
     assign MaWb_write  = (!cache_stall);
@@ -171,7 +176,7 @@ module topmodule(
     assign pred_target = btb_out;
 
     // IfId flushed on both EX and ExMa flush
-    IfId IfId_reg(clk, rst || flush, pc_out, pc_add, instr, btb_hit&&branch_pred, pred_target, IfId_write, IfId_pc_out, IfId_pc_add, IfId_instr, IfId_pred_taken, IfId_pred_target);
+    IfId IfId_reg(clk, rst, flush, pc_out, pc_add, instr, btb_hit&&branch_pred, pred_target, IdEx_write, IfId_write, IfId_pc_out, IfId_pc_add, IfId_instr, IfId_pred_taken, IfId_pred_target);
 
     //information decode
     regfile registers(clk, IfId_instr[19:15], IfId_instr[24:20], MaWb_addrd, wb, MaWb_regwen, dataA, dataB);
@@ -179,28 +184,28 @@ module topmodule(
 
     assign funct3 = IfId_instr[14:12];
     assign branch = (IfId_instr[6:0] == 7'b1100011);
-    assign jump   = (IfId_instr[6:0] == 7'b1101111 || IfId_instr[6:0] == 7'b1100111);
+    assign jump = (IfId_instr[6:0] == 7'b1101111 || IfId_instr[6:0] == 7'b1100111);
 
     // IdEx flushed on both EX and ExMa flush
-    IdEx IdEx_reg(clk, rst || stall || flush, dataA, dataB, imm_instr, IfId_pc_out, IfId_pc_add, funct3, IfId_instr[11:7], IfId_instr[19:15], IfId_instr[24:20], regwen, asel, bsel, alusel, memrw, load_sel, store_sel, wbsel, branch, jump, memread, IfId_pred_taken, IfId_pred_target, IdEx_write,
-    IdEx_dataA, IdEx_dataB, IdEx_imm_instr, IdEx_pc_out, IdEx_pc_add, IdEx_funct3, IdEx_addrd, IdEx_addra, IdEx_addrb, IdEx_regwen, IdEx_asel, IdEx_bsel, IdEx_alusel, IdEx_memrw, IdEx_load_sel, IdEx_store_sel, IdEx_wbsel, IdEx_branch, IdEx_jump, IdEx_memread, IdEx_pred_taken, IdEx_pred_target);
+    IdEx IdEx_reg(clk, rst, stall||flush, dataA, dataB, imm_instr, IfId_pc_out, IfId_pc_add, funct3, IfId_instr[11:7], IfId_instr[19:15], IfId_instr[24:20], regwen, asel, bsel, alusel, memrw, load_sel, store_sel, wbsel, branch, jump, memread, IfId_pred_taken, IfId_pred_target, forwardA, forwardB, alu_asel, alu_bsel, IdEx_write,
+    IdEx_dataA, IdEx_dataB, IdEx_imm_instr, IdEx_pc_out, IdEx_pc_add, IdEx_funct3, IdEx_addrd, IdEx_addra, IdEx_addrb, IdEx_regwen, IdEx_asel, IdEx_bsel, IdEx_alusel, IdEx_memrw, IdEx_load_sel, IdEx_store_sel, IdEx_wbsel, IdEx_branch, IdEx_jump, IdEx_memread, IdEx_pred_taken, IdEx_pred_target, IdEx_forwardA, IdEx_forwardB, IdEx_alu_asel, IdEx_alu_bsel);
 
     //information execute
     branch_comparator branch_comp(a_selin, b_selin, IdEx_funct3, taken_branch);
-    mux3 a_forwad(IdEx_dataA, ExMa_alu_output, wb, forwardA, a_selin);
-    mux2 a_select(a_selin, IdEx_pc_out, IdEx_asel, asel_out);
+    mux3 a_forwad(IdEx_dataA, ExMa_alu_output, wb, IdEx_forwardA, a_selin);
+    mux4 a_select(IdEx_dataA, ExMa_alu_output, wb, IdEx_pc_out, IdEx_alu_asel, asel_out);
 
-    mux3 b_forwad(IdEx_dataB, ExMa_alu_output, wb, forwardB, b_selin);
-    mux2 b_select(b_selin, IdEx_imm_instr, IdEx_bsel, bsel_out);
+    mux3 b_forwad(IdEx_dataB, ExMa_alu_output, wb, IdEx_forwardB, b_selin);
+    mux4 b_select(IdEx_dataB, ExMa_alu_output, wb, IdEx_imm_instr, IdEx_alu_bsel, bsel_out);
     alu ALU(asel_out, bsel_out, IdEx_alusel, alu_output);
 
     assign pcsel = ExMa_jump || (ExMa_branch && ExMa_taken_branch);
 
-    ExMa ExMa_reg(clk, rst, alu_output, b_selin, IdEx_memrw, IdEx_load_sel, IdEx_store_sel, IdEx_addrd, IdEx_regwen, IdEx_pc_add, IdEx_pc_out, IdEx_wbsel, taken_branch, IdEx_branch, IdEx_memread, IdEx_pred_taken, IdEx_pred_target, IdEx_jump, ExMa_write,
+    ExMa ExMa_reg(clk, rst, flush, alu_output, b_selin, IdEx_memrw, IdEx_load_sel, IdEx_store_sel, IdEx_addrd, IdEx_regwen, IdEx_pc_add, IdEx_pc_out, IdEx_wbsel, taken_branch, IdEx_branch, IdEx_memread, IdEx_pred_taken, IdEx_pred_target, IdEx_jump, ExMa_write,
     ExMa_alu_output, ExMa_datab, ExMa_memrw, ExMa_load_sel, ExMa_store_sel, ExMa_addrd, ExMa_regwen, ExMa_pc_add, ExMa_pc_out, ExMa_wbsel, ExMa_taken_branch, ExMa_branch, ExMa_memread, ExMa_pred_taken, ExMa_pred_target, ExMa_jump);
 
     //memory access
-    dmem_cache data_memory(clk, rst, ExMa_alu_output, ExMa_datab, ExMa_memrw, ExMa_load_sel, ExMa_store_sel, dataR, dcache_hit);
+    dmem_cache data_memory(clk, rst, ExMa_alu_output, ExMa_datab, ExMa_memread, ExMa_memrw, ExMa_load_sel, ExMa_store_sel, dataR, dcache_hit);
 
     MaWb MaWb_reg(clk, rst, ExMa_addrd, dataR, ExMa_alu_output, ExMa_pc_add, ExMa_wbsel, ExMa_regwen, MaWb_write,
     MaWb_addrd, MaWb_datar, MaWb_alu_output, MaWb_pc_add, MaWb_wbsel, MaWb_regwen);

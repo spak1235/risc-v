@@ -26,6 +26,9 @@ module immgen_tb;
 
     wire [31:0] imm;
 
+    integer passed;
+    integer failed;
+
     // DUT
     immgen uut (
         .instr(instr),
@@ -33,83 +36,44 @@ module immgen_tb;
         .imm(imm)
     );
 
+    task check_imm;
+        input [31:0] ins;
+        input [2:0] sel;
+        input [31:0] exp;
+        input [255:0] label;
+        begin
+            instr = ins;
+            immsel = sel;
+            #10;
+            if(imm === exp) begin
+                passed = passed + 1;
+                $display("PASS: %0s (imm=%h)", label, imm);
+            end
+            else begin
+                failed = failed + 1;
+                $display("FAIL: %0s (got=%h exp=%h)", label, imm, exp);
+            end
+        end
+    endtask
+
     initial begin
+        passed = 0;
+        failed = 0;
 
-        // -----------------------------------
-        // I-TYPE POSITIVE
-        // addi x1,x2,5
-        // imm = 5
-        // -----------------------------------
-        instr = 32'b000000000101_00010_000_00001_0010011;
-        immsel = 3'b000;
+        check_imm(32'b000000000101_00010_000_00001_0010011, 3'b000, 32'd5,        "I-TYPE POSITIVE");
+        check_imm(32'b111111111111_00010_000_00001_0010011, 3'b000, 32'hFFFFFFFF, "I-TYPE NEGATIVE");
+        check_imm(32'b0000000_00101_00001_010_01000_0100011, 3'b001, 32'd8,       "S-TYPE POSITIVE");
+        check_imm(32'b1111111_00101_00001_010_11100_0100011, 3'b001, 32'hFFFFFFFC,"S-TYPE NEGATIVE");
+        check_imm(32'b0000000_00010_00001_000_1000_0_1100011, 3'b010, 32'd16,     "B-TYPE POSITIVE");
+        check_imm(32'b1111111_00010_00001_000_1100_1_1100011, 3'b010, 32'hFFFFFFF8,"B-TYPE NEGATIVE");
+        check_imm(32'h123450B7, 3'b011, 32'h12345000,                             "U-TYPE");
+        check_imm(32'b00000010000000000000_00001_1101111, 3'b100, 32'd32,         "J-TYPE POSITIVE");
+        check_imm(32'b1_1111111110_1_11111111_00001_1101111, 3'b100, 32'hFFFFFFFC,"J-TYPE NEGATIVE");
 
-        #10;
+        $display("\n====================================================");
+        $display("IMMGEN TEST SUMMARY: PASSED=%0d FAILED=%0d TOTAL=%0d", passed, failed, passed+failed);
+        $display("====================================================");
 
-        $display("I-TYPE POSITIVE");
-        $display("imm = %d", imm);
-
-        // -----------------------------------
-        // I-TYPE NEGATIVE
-        // imm = -1
-        // -----------------------------------
-        instr[31:20] = 12'b111111111111;
-        immsel = 3'b000;
-
-        #10;
-
-        $display("I-TYPE NEGATIVE");
-        $display("imm = %d", $signed(imm));
-
-        // -----------------------------------
-        // S-TYPE
-        // sw x5,8(x1)
-        // imm = 8
-        // -----------------------------------
-        instr = 32'b0000000_00101_00001_010_01000_0100011;
-        immsel = 3'b001;
-
-        #10;
-
-        $display("S-TYPE");
-        $display("imm = %d", imm);
-
-        // -----------------------------------
-        // B-TYPE
-        // branch offset = 16
-        // -----------------------------------
-        instr = 32'b0000000_00010_00001_000_1000_0_1100011;
-        immsel = 3'b010;
-
-        #10;
-
-        $display("B-TYPE");
-        $display("imm = %d", imm);
-
-        // -----------------------------------
-        // U-TYPE
-        // lui x1,0x12345
-        // -----------------------------------
-        instr = 32'h123450B7;
-        immsel = 3'b011;
-
-        #10;
-
-        $display("U-TYPE");
-        $display("imm = %h", imm);
-
-        // -----------------------------------
-        // J-TYPE
-        // jal offset = 32
-        // -----------------------------------
-        instr = 32'b00000010000000000000_00001_1101111;
-        immsel = 3'b100;
-
-        #10;
-
-        $display("J-TYPE");
-        $display("imm = %d", imm);
-
-        #10;
         $finish;
 
     end

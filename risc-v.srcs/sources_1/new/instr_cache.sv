@@ -33,8 +33,19 @@ module instr_cache(
     reg [31:0] imem_cache [15:0];
     reg [25:0] cache_tag [15:0];
     reg [0:0] valid [15:0];
+    wire tag_eq_0, tag_eq_1, tag_eq_2, tag_eq_3, tag_eq_4, tag_eq_5, tag_eq_6, tag_eq_7, tag_eq_8;
 
-    assign hit = (cache_tag[addr[5:2]] == (addr>>6)) && valid[addr[5:2]];
+    assign tag_eq_0 = (cache_tag[addr[5:2]][2:0] == addr[8:6]);
+    assign tag_eq_1 = (cache_tag[addr[5:2]][5:3] == addr[11:9]);
+    assign tag_eq_2 = (cache_tag[addr[5:2]][8:6] == addr[14:12]);
+    assign tag_eq_3 = (cache_tag[addr[5:2]][11:9] == addr[17:15]);
+    assign tag_eq_4 = (cache_tag[addr[5:2]][14:12] == addr[20:18]);
+    assign tag_eq_5 = (cache_tag[addr[5:2]][17:15] == addr[23:21]);
+    assign tag_eq_6 = (cache_tag[addr[5:2]][20:18] == addr[26:24]);
+    assign tag_eq_7 = (cache_tag[addr[5:2]][23:21] == addr[29:27]);
+    assign tag_eq_8 = (cache_tag[addr[5:2]][25:24] == addr[31:30]);
+
+    assign hit = valid[addr[5:2]] && (tag_eq_0 && tag_eq_1 && tag_eq_2 && tag_eq_3) && (tag_eq_4 && tag_eq_5 && tag_eq_6 && tag_eq_7 && tag_eq_8);
 
     assign instr = (hit) ? imem_cache[addr[5:2]] : 32'h00000013;
 

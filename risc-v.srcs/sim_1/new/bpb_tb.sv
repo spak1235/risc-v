@@ -24,17 +24,15 @@ module bpb_tb;
 
     reg clk;
     reg rst;
-
     reg branch_taken;
-
     reg [31:0] prev_pc;
-
-    reg [31:0] instr;
-    reg [31:0] ex_instr;
-
+    reg ex_branch;
     reg [31:0] pc_out;
 
     wire branch_pred;
+
+    integer passed;
+    integer failed;
 
     // -------------------------------------------------
     // DUT
@@ -45,22 +43,34 @@ module bpb_tb;
         .rst(rst),
         .branch_taken(branch_taken),
         .prev_pc(prev_pc),
-        .instr(instr),
-        .ex_instr(ex_instr),
+        .ex_branch(ex_branch),
         .pc_out(pc_out),
         .branch_pred(branch_pred)
     );
+
+    task check_pred;
+        input expected;
+        input [255:0] label;
+        begin
+            #1;
+            if(branch_pred === expected) begin
+                passed = passed + 1;
+                $display("PASS: %0s (pred=%b)", label, branch_pred);
+            end
+            else begin
+                failed = failed + 1;
+                $display("FAIL: %0s (got=%b exp=%b)", label, branch_pred, expected);
+            end
+        end
+    endtask
 
     // -------------------------------------------------
     // CLOCK
     // -------------------------------------------------
 
     initial begin
-
         clk = 0;
-
         forever #5 clk = ~clk;
-
     end
 
     // -------------------------------------------------
@@ -68,112 +78,73 @@ module bpb_tb;
     // -------------------------------------------------
 
     initial begin
-
-        $display("========================================================================================");
-        $display("TIME\tPC\tINSTR\t\tEX_INSTR\tBR_TAKEN\tPREDICTION");
-        $display("========================================================================================");
-
-        $monitor("%0t\t%h\t%h\t%h\t%b\t\t%b",
-                 $time,
-                 pc_out,
-                 instr,
-                 ex_instr,
-                 branch_taken,
-                 branch_pred);
-
-        // -------------------------------------------------
-        // RESET
-        // -------------------------------------------------
+        passed = 0;
+        failed = 0;
 
         rst = 1'b1;
-
         branch_taken = 1'b0;
-
         prev_pc = 32'd0;
-
-        instr = 32'd0;
-        ex_instr = 32'd0;
-
-        pc_out = 32'd0;
+        ex_branch = 1'b0;
+        pc_out = 32'h00000020;
 
         #20;
-
         rst = 1'b0;
 
-        // -------------------------------------------------
-        // FIRST TIME BRANCH
-        // Predictor should initially predict NOT TAKEN
-        // -------------------------------------------------
+        // 00 -> initial prediction NOT TAKEN
+        check_pred(1'b0, "Reset state 00");
 
-        pc_out = 32'h00000020;
-
-        // beq x1,x2,8
-        instr = 32'h00208463;
-
-        #10;
-
-        // -------------------------------------------------
-        // Branch resolves TAKEN in EX stage
-        // Predictor should learn TAKEN
-        // -------------------------------------------------
-
-        ex_instr = 32'h00208463;
-
+        // 00 + taken -> 01 (still NOT TAKEN)
         prev_pc = 32'h00000020;
-
+        ex_branch = 1'b1;
         branch_taken = 1'b1;
+        @(posedge clk);
+        check_pred(1'b0, "00->01 taken");
 
-        #10;
+        // 01 + taken -> 10 (now TAKEN)
+        @(posedge clk);
+        check_pred(1'b1, "01->10 taken");
 
-        // -------------------------------------------------
-        // Fetch SAME branch again
-        // Predictor should now predict TAKEN
-        // -------------------------------------------------
+        // 10 + taken -> 11 (strongly TAKEN)
+        @(posedge clk);
+        check_pred(1'b1, "10->11 taken");
 
-        ex_instr = 32'd0;
+        // 11 + taken -> 11 (saturate high)
+        @(posedge clk);
+        check_pred(1'b1, "11->11 saturate");
+
+        // ex_branch=0 should hold state even if branch_taken=0
+        ex_branch = 1'b0;
         branch_taken = 1'b0;
+        @(posedge clk);
+        check_pred(1'b1, "Hold on ex_branch=0");
 
-        pc_out = 32'h00000020;
-        instr = 32'h00208463;
-
-        #10;
-
-        // -------------------------------------------------
-        // Now branch resolves NOT TAKEN
-        // Predictor should learn NOT TAKEN
-        // -------------------------------------------------
-
-        ex_instr = 32'h00208463;
-
-        prev_pc = 32'h00000020;
-
+        // 11 + not taken -> 10 (hysteresis keeps TAKEN)
+        ex_branch = 1'b1;
         branch_taken = 1'b0;
+        @(posedge clk);
+        check_pred(1'b1, "11->10 not taken");
 
-        #10;
+        // 10 + not taken -> 01 (now NOT TAKEN)
+        @(posedge clk);
+        check_pred(1'b0, "10->01 not taken");
 
-        // -------------------------------------------------
-        // Fetch SAME branch again
-        // Predictor should now predict NOT TAKEN
-        // -------------------------------------------------
+        // 01 + not taken -> 00 (strongly NOT TAKEN)
+        @(posedge clk);
+        check_pred(1'b0, "01->00 not taken");
 
-        ex_instr = 32'd0;
+        // 00 + not taken -> 00 (saturate low)
+        @(posedge clk);
+        check_pred(1'b0, "00->00 saturate");
 
-        pc_out = 32'h00000020;
-        instr = 32'h00208463;
+        // Separate PC index should stay 00
+        pc_out = 32'h00000024;
+        check_pred(1'b0, "Independent index 00");
 
-        #10;
-
-        // -------------------------------------------------
-        // Non-branch instruction
-        // Predictor output should be 0
-        // -------------------------------------------------
-
-        instr = 32'h00500093; // addi
-
-        #10;
+        $display("\n====================================================");
+        $display("BPB TEST SUMMARY: PASSED=%0d FAILED=%0d TOTAL=%0d", passed, failed, passed+failed);
+        $display("====================================================");
 
         $finish;
-
     end
 
 endmodule

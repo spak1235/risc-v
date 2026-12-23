@@ -33,6 +33,9 @@ module regfile_tb;
     wire [31:0] dataA;
     wire [31:0] dataB;
 
+    integer passed;
+    integer failed;
+
     // DUT
     regfile uut (
         .clk(clk),
@@ -45,6 +48,23 @@ module regfile_tb;
         .dataB(dataB)
     );
 
+    task check_rf;
+        input [31:0] expA;
+        input [31:0] expB;
+        input [255:0] label;
+        begin
+            #1;
+            if((dataA === expA) && (dataB === expB)) begin
+                passed = passed + 1;
+                $display("PASS: %0s (dataA=%0d dataB=%0d)", label, dataA, dataB);
+            end
+            else begin
+                failed = failed + 1;
+                $display("FAIL: %0s (got=%0d,%0d exp=%0d,%0d)", label, dataA, dataB, expA, expB);
+            end
+        end
+    endtask
+
     // Clock generation
     initial begin
         clk = 0;
@@ -52,6 +72,9 @@ module regfile_tb;
     end
 
     initial begin
+
+        passed = 0;
+        failed = 0;
 
         // Initial values
         regwen = 0;
@@ -63,67 +86,60 @@ module regfile_tb;
         #10;
 
         // ---------------------------------
-        // Write 5 into x1
+        // Write 5 into x1 + verify same-cycle WB->ID bypass
         // ---------------------------------
         regwen = 1;
         addrD = 5'd1;
         wb = 32'd5;
+        addrA = 5'd1;
+        addrB = 5'd0;
+        check_rf(32'd5, 32'd0, "Same-cycle bypass x1");
 
-        #10;
+        @(posedge clk);
+        #1;
 
         // ---------------------------------
         // Write 10 into x2
         // ---------------------------------
         addrD = 5'd2;
         wb = 32'd10;
+        addrB = 5'd2;
+        check_rf(32'd5, 32'd10, "Same-cycle bypass x2");
 
-        #10;
+        @(posedge clk);
+        #1;
 
-        // Stop writing
+        // Stop writing & read committed x1 and x2
         regwen = 0;
-
-        // ---------------------------------
-        // Read x1 and x2
-        // ---------------------------------
         addrA = 5'd1;
         addrB = 5'd2;
-
-        #5;
-
-        $display("x1 = %d", dataA);
-        $display("x2 = %d", dataB);
+        check_rf(32'd5, 32'd10, "Committed read x1,x2");
 
         // ---------------------------------
-        // Attempt write to x0
+        // Attempt write to x0 (bypass and commit must stay 0)
         // ---------------------------------
         regwen = 1;
         addrD = 5'd0;
         wb = 32'd999;
-
-        #10;
-
-        regwen = 0;
-
-        // Read x0
         addrA = 5'd0;
+        check_rf(32'd0, 32'd10, "x0 bypass blocked");
 
-        #5;
-
-        $display("x0 = %d (should be 0)", dataA);
+        @(posedge clk);
+        #1;
+        regwen = 0;
+        check_rf(32'd0, 32'd10, "x0 hardwired zero");
 
         // ---------------------------------
         // Read same register on both ports
         // ---------------------------------
         addrA = 5'd2;
         addrB = 5'd2;
+        check_rf(32'd10, 32'd10, "Dual-port read x2");
 
-        #5;
+        $display("\n====================================================");
+        $display("REGFILE TEST SUMMARY: PASSED=%0d FAILED=%0d TOTAL=%0d", passed, failed, passed+failed);
+        $display("====================================================");
 
-        $display("x2 from A = %d", dataA);
-        $display("x2 from B = %d", dataB);
-
-        // Finish simulation
-        #10;
         $finish;
 
     end

@@ -25,7 +25,7 @@ module pc(
     input pc_write,
     input [31:0] next_pc,
     
-    output reg [31:0] pc
+    (* max_fanout = 32 *) output reg [31:0] pc
     );
     
     always@(posedge clk) begin

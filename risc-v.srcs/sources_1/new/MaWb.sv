@@ -34,7 +34,7 @@ module MaWb(
     output reg [31:0] MaWb_datar,
     output reg [31:0] MaWb_alu_output,
     output reg [31:0] MaWb_pc_add,
-    output reg [1:0] MaWb_wbsel,
+    (* max_fanout = 16 *) output reg [1:0] MaWb_wbsel,
     output reg MaWb_regwen
     );
     

@@ -32,12 +32,12 @@ module regfile(
     
     reg [31:0] regs [31:0];
     
-    always@(negedge clk) begin
+    always@(posedge clk) begin
         if(regwen && addrD != 5'd0) begin
             regs[addrD] <= wb;
         end
     end
     
-    assign dataA = (addrA == 5'd0) ? 32'd0 : regs[addrA];
-    assign dataB = (addrB == 5'd0) ? 32'd0 : regs[addrB];
+    assign dataA = (addrA == 5'd0) ? 32'd0 : (regwen && addrD == addrA) ? wb : regs[addrA];
+    assign dataB = (addrB == 5'd0) ? 32'd0 : (regwen && addrD == addrB) ? wb : regs[addrB];
 endmodule
