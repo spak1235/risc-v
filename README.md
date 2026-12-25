@@ -14,7 +14,7 @@ A synthesizable 32-bit **RV32I** RISC-V processor in SystemVerilog/Verilog HDL f
 | **Timing Slack (Slow Corner)** | **WNS `+0.003 ns`**, **WHS `+0.026 ns`**, **WPWS `+1.995 ns`**, `0 / 6,721` failing |
 | **Area (Artix-7 XC7A200T-2)** | **2,303 LUTs** (`1.72%`: 2,003 logic + 300 LUTRAM), **2,211 FFs** (`0.83%`), **0 BRAM**, **0 DSP** |
 | **On-Chip Power** | **0.140 W** total (`0.010 W` dynamic, `0.131 W` static, `25.3 °C` Tj) |
-| **DRC / Methodology** | **`0` `LUTAR-1`**, **`0` latches**, `33` expected `TIMING-18` (unpinned `rst` / `rout[31:0]`) |
+| **DRC / Methodology** | **`0` `LUTAR-1`**, **`0` latches**, `33` `TIMING-18`, plus expected `NSTD-1`/`UCIO-1`/`CFGBVS-1` (no board pin/IOSTANDARD XDC) |
 | **Verification** | **97 / 97** unit checks (8 testbenches) + **3 / 3** golden system checks (`3,367` instr) |
 | **Benchmark CPI / IPC** | **`1.350`** / **`0.740`** (`4,547` cycles, `397` load-use stalls, `132` cache stalls, `223` flushes) |
 | **Cache Performance** | **98.98%** I-cache hit rate, **88.30%** D-cache hit rate (**72** dirty writebacks) |
@@ -284,7 +284,7 @@ flowchart TD
     CHK -->|No| MISS["cache_stall = 1 (freeze pipeline 1 cycle)"]
     MISS --> FILL["Fill dmem_cache[idx] <= data_mem; valid <= 1; tag <= addr[31:6]; dirty <= 0"]
     FILL --> DIRTY
-    DIRTY -->|Yes| WB["Assert rep_valid <= 1 (writeback old line to data_mem on next edge)"]
+    DIRTY -->|Yes| WB["Assert rep_valid <= 1 (data_mem commits on edge ending T+1)"]
     DIRTY -->|No| CLEAN["No writeback needed; rep_valid <= 0"]
     WB --> NEXT["Next cycle: hit=1, pipeline resumes"]
     CLEAN --> NEXT
@@ -359,7 +359,7 @@ A self-checking, 37-instruction pure RV32I program in `instruction_mem.mem` that
 | Golden Check: `x11` (`checksum`) | **`3140`** (`0x00000C44`) | PASS |
 | Total Cycles / Retired Instructions | `4,547` / `3,367` | Ends at `PC = 0x90` |
 | **CPI / IPC** | **`1.350` / `0.740`** | `397` load-use stalls, `132` cache stalls, `223` flushes |
-| Cache Stall Breakdown | `44` I$ / `88` D$ | `132` total cycles |
+| Cache Stall Breakdown | `44` I$ / `88` D$ | `132` total cycles (`3` I$ stall cycles overlapped with load-use stalls) |
 | Branch Prediction Accuracy | **`65.85%`** | `653` branches, `223` mispredictions *(adversarial alternating `bne`)* |
 | **I-Cache Hit Rate** | **`98.98%`** | `3,977` hits / `41` misses (`4,018` accesses) |
 | **D-Cache Hit Rate** | **`88.30%`** | `664` hits / `88` misses (`752` accesses) |
@@ -432,10 +432,12 @@ Because routing already accounts for **~77%** of the critical path, further sing
 ## Known Limitations
 
 - **Unconditional jump prediction:** `pred_pc` gates BTB hits on `branch_pred`, and `bpb` trains only on `ExMa_branch` — `JAL`/`JALR` aren't guaranteed predicted-taken on a BTB hit unless a 1-bit `is_jump` flag is added to the BTB.
-- **Registered writeback latency:** `rep_valid`, `rep_addr`, and `rep_data` are registered on the miss cycle, so `data_mem` commits the eviction on the *next* rising edge; a back-to-back miss to the exact evicted address would read stale memory without a 1-entry writeback bypass/victim buffer.
+- **Forwarding from a predicted-taken `JAL`/`JALR`:** `forwardA_ex`/`forwardB_ex` exclude `IdEx_memread` but not `IdEx_jump`, so if a `JAL`/`JALR` were predicted taken by the BTB and the very first target instruction immediately read `rd` (e.g., `ra`), it would forward `ExMa_alu_output` (target) instead of `ExMa_pc_add` (`pc+4`). Adding `&& !IdEx_jump` (or forwarding `ExMa_pc_add`) closes this corner case.
+- **Registered writeback latency (module-level interface note):** `rep_valid`, `rep_addr`, and `rep_data` are registered on the miss cycle (`T`), so `data_mem` commits the eviction on the clock edge ending `T+1`. Inside this pipeline this is **safe** because `cache_stall` holds the missing instruction in `EX/MEM` during `T+1`, so a following instruction cannot miss on the evicted address until `T+2` (after `dmem` is updated). If `dmem_cache` were reused in a 0-cycle-refill or un-stalled interface, a 1-entry writeback bypass (`(rep_valid && rep_addr == addr) ? rep_data : dmem[addr>>2]`) would be needed.
 - **Conservative `jalr_load_hazard`:** Inserts a second stall cycle when a load is in `EX/MEM` behind `JALR` in `ID`, even though `forwardA_ma` already forwards `wb`.
 - **`IfId` flush value:** Flushes `IfId_instr` to `32'd0` rather than `NOP` (`32'h00000013`), causing `immsel = 3'bXXX` during flushed cycles (architecturally harmless since write/branch/mem controls are `0` and `rd = 0`, though `NOP` is cleaner for X-propagation).
-- **Tight timing margin & unconstrained I/O:** `+0.003 ns` WNS meets internal `clk → clk` slow-corner STA but has minimal production margin; `clock_constraint.xdc` omits `set_input_delay`/`set_output_delay`, pin constraints, and a 2-FF reset synchronizer (`33` `TIMING-18` warnings on `rst` and `rout[31:0]`).
+- **Testbench jump-counter detail:** `topmodule_tb.sv` compares `dut.ExMa_alu_output` rather than `dut.jump_target` (unmasked bit 0) when counting `jump_mispred`; unaffected by the two-phase benchmark (`Jumps = 0`).
+- **Tight timing margin & unconstrained I/O:** `+0.003 ns` WNS meets internal `clk → clk` slow-corner STA but has minimal production margin; `clock_constraint.xdc` omits `set_input_delay`/`set_output_delay`, pin/IOSTANDARD constraints, and a 2-FF reset synchronizer (`33` `TIMING-18` warnings on `rst`/`rout[31:0]`, plus expected `NSTD-1`/`UCIO-1` critical warnings and `CFGBVS-1` warning before bitstream generation).
 - **Small combinational backing memory:** `imem` and `dmem` are `1 KB` distributed LUTRAM (`$readmemh` init) rather than synchronous-read BRAMs.
 - **Screenshots:** Visual screenshots in `Images/` reflect the `133.3 MHz` baseline; `160.0 MHz` metrics are taken directly from `risc-v.runs/impl_1/*`.
 
