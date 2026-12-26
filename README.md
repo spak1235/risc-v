@@ -11,11 +11,11 @@ A synthesizable 32-bit **RV32I** RISC-V processor in SystemVerilog/Verilog HDL f
 | Metric | Value |
 | :--- | :--- |
 | **Target Frequency / Period** | **160.0 MHz** / `6.250 ns` (`+20.0%` vs `133.3 MHz` baseline) |
-| **Timing Slack (Slow Corner)** | **WNS `+0.003 ns`**, **WHS `+0.026 ns`**, **WPWS `+1.995 ns`**, `0 / 6,721` failing |
-| **Area (Artix-7 XC7A200T-2)** | **2,303 LUTs** (`1.72%`: 2,003 logic + 300 LUTRAM), **2,211 FFs** (`0.83%`), **0 BRAM**, **0 DSP** |
-| **On-Chip Power** | **0.140 W** total (`0.010 W` dynamic, `0.131 W` static, `25.3 °C` Tj) |
-| **DRC / Methodology** | **`0` `LUTAR-1`**, **`0` latches**, `33` `TIMING-18`, plus expected `NSTD-1`/`UCIO-1`/`CFGBVS-1` (no board pin/IOSTANDARD XDC) |
-| **Verification** | **97 / 97** unit checks (8 testbenches) + **3 / 3** golden system checks (`3,367` instr) |
+| **Timing Slack (Slow Corner)** | **WNS `+0.125 ns`**, **WHS `+0.048 ns`**, **WPWS `+1.995 ns`**, `0 / 6,915` failing |
+| **Area (Artix-7 XC7A200T-2)** | **2,398 LUTs** (`1.79%`: 2,098 logic + 300 LUTRAM), **2,308 FFs** (`0.86%`), **0 BRAM**, **0 DSP** |
+| **On-Chip Power** *(prior 160 MHz baseline)* | **0.140 W** total (`0.010 W` dynamic, `0.131 W` static, `25.3 °C` Tj) |
+| **DRC / Methodology** *(prior 160 MHz baseline)* | **`0` `LUTAR-1`**, **`0` latches**, `33` `TIMING-18`, plus expected `NSTD-1`/`UCIO-1`/`CFGBVS-1` (no board pin/IOSTANDARD XDC) |
+| **Verification** | **105 / 105** unit checks (9 testbenches) + **32 / 32** full-core checks (`topmodule_tb`, `jal_fwd_tb`, `lw_jalr_tb`) |
 | **Benchmark CPI / IPC** | **`1.350`** / **`0.740`** (`4,547` cycles, `397` load-use stalls, `132` cache stalls, `223` flushes) |
 | **Cache Performance** | **98.98%** I-cache hit rate, **88.30%** D-cache hit rate (**72** dirty writebacks) |
 
@@ -109,7 +109,7 @@ flowchart LR
 
 - **Register File (`regfile.sv`):** `posedge clk` synchronous writes with hardwired `x0 = 0` and same-cycle combinational **WB→ID bypass** (`(regwen && addrD == addrA) ? wb : regs[addrA]`). Switching from `negedge` to `posedge` eliminated half-cycle timing paths (`3.125 ns` budget at `160 MHz`).
 - **Branch/Jump Resolution Stage:** `branch_comparator` executes in **EX**, and `taken_branch` is registered into `ExMa`. Final misprediction detection (`flush_exma`) and PC redirection happen in **EX/MEM** (**3-cycle misprediction penalty**), trading +1 cycle per misprediction to break the `forwarding → branch_comp → flush → pc_write → PC` combinational path.
-- **`JALR` Target Masking (`topmodule.sv`):** Per the RV32I spec, bit 0 of the computed `JALR` target is cleared: `jump_target = ExMa_jump ? {ExMa_alu_output[31:1], 1'b0} : ExMa_alu_output`.
+- **`JALR` Target Masking & Link Forwarding (`topmodule.sv`):** Per the RV32I spec, bit 0 of the computed `JALR` target is cleared: `jump_target = ExMa_jump ? {ExMa_alu_output[31:1], 1'b0} : ExMa_alu_output`. For `EX/MEM → EX` forwarding, `exma_fwd_data = ExMa_jump ? ExMa_pc_add : ExMa_alu_output` ensures an immediate consumer at a predicted-taken jump target receives `PC + 4` instead of the jump target across all four EX forwarding muxes.
 
 ---
 
@@ -119,13 +119,13 @@ Three hazard sources govern pipeline advancement, with strict priority **`cache_
 
 - **`cache_stall`:** `!icache_hit || (!dcache_hit && (ExMa_memread || ExMa_memrw))` — freezes every pipeline register and PC.
 - **`flush_exma`:** Fires when a jump was not predicted taken or its masked `jump_target` mismatches `ExMa_pred_target`, or when a conditional branch's direction or taken target mismatches the prediction.
-- **`stall`:** Standard load-use hazard (`IdEx_memread` matching `IfId` `rs1`/`rs2`, `rd != 0`) OR `jalr_load_hazard` (`JALR` in `ID` while a load is in `EX/MEM` writing `rs1` — inserts a conservative second stall cycle so the load retires via `regfile` WB→ID bypass).
+- **`stall`:** Standard load-use hazard (`IdEx_memread` matching `IfId` `rs1`/`rs2`, `rd != 0`). The earlier conservative `jalr_load_hazard` second stall cycle was removed because `JALR` resolves in **EX** and `forwardA_ma` already forwards `wb` (`MaWb_datar`) after the single standard load-use bubble.
 
 ```mermaid
 flowchart TD
     CS{"cache_stall?"}
     FL{"flush_exma?"}
-    ST{"stall (load-use / jalr-load)?"}
+    ST{"stall (load-use)?"}
 
     CS -->|Yes| A1["FREEZE ALL: pc_write=0, IfId_en=0, IdEx_write=0, ExMa_write=0, MaWb_write=0"]
     CS -->|No| FL
@@ -151,17 +151,17 @@ All flush/clear actions are **synchronous** inside `always @(posedge clk or pose
 
 Branch prediction combines two 16-entry direct-mapped tables indexed by `pc[5:2]`:
 
-- **Branch Prediction Buffer (`bpb.sv`):** 16 × 2-bit saturating counters predicting taken when MSB (`bpb_table[pc[5:2]][1]`) is `1`. Reset to `2'b00` (`LOW_0`, strongly not taken). Trained only when `ExMa_branch && ExMa_write`.
-- **Branch Target Buffer (`btb.sv`):** 16 entries storing `{valid, tag[25:0], target[31:0]}` with 3-bit-grouped LUT6 tag matching against `pc[31:6]`. Trained with `jump_target` when `(ExMa_branch || ExMa_jump) && ExMa_write`.
+- **Branch Prediction Buffer (`bpb.sv`):** 16 × 2-bit saturating counters predicting taken when MSB (`bpb_table[pc[5:2]][1]`) is `1`. Reset to `2'b00` (`LOW_0`, strongly not taken). Trained only when `ExMa_branch && icache_hit` (strictly conditional branches — no jump pollution).
+- **Branch Target Buffer (`btb.sv`):** 16 entries storing `{valid, is_jump, tag[25:0], target[31:0]}` with 3-bit-grouped LUT6 tag matching against `pc[31:6]`. Trained with `jump_target` and `ExMa_jump` when `(ExMa_branch || ExMa_jump) && icache_hit`.
 
-Gating both updates on **`ExMa_write`** prevents a stalled cache miss from repeatedly stepping the saturating counter or rewriting the BTB for the same instruction.
+Because branch and jump opcodes are mutually exclusive with load/store opcodes (`ExMa_memread == 0 && ExMa_memrw == 0` whenever `ExMa_branch || ExMa_jump`), gating both tables on **`icache_hit`** instead of `ExMa_write` is functionally identical while severing the redundant `dcache_hit → IdEx_write → btb/CE` timing path. Fetch predicts taken on `pred_taken = btb_hit && (btb_is_jump || branch_pred)`, so unconditional `JAL`/`JALR` jumps are predicted taken immediately on their next execution without touching the untagged `bpb`.
 
 ```mermaid
 flowchart LR
     PC["pc_out"]
     BPB["BPB (16 x 2-bit)"]
-    BTB["BTB (16 x valid, 26b tag, 32b target)"]
-    AND["AND (btb_hit && branch_pred)"]
+    BTB["BTB (16 x valid, is_jump, 26b tag, 32b target)"]
+    AND["pred_taken = btb_hit && (is_jump || branch_pred)"]
     PC4["pc_out + 4"]
     M_PRED["mux2 pred_pc"]
     M_CORR["mux2 correct_pc (ExMa)"]
@@ -172,7 +172,7 @@ flowchart LR
     PC -->|"pc[31:6] tag, pc[5:2] idx"| BTB
     PC --> PC4
     BPB -->|"branch_pred (MSB)"| AND
-    BTB -->|"btb_hit"| AND
+    BTB -->|"btb_hit, btb_is_jump"| AND
     BTB -->|"btb_out"| M_PRED
     PC4 --> M_PRED
     AND --> M_PRED
@@ -181,8 +181,8 @@ flowchart LR
     M_CORR -->|"pf_pc"| M_FIN
     M_FIN --> NPC
 
-    EXMA["EX/MEM (ExMa_pc_out, jump_target, taken)"] -->|"ExMa_branch && ExMa_write"| BPB
-    EXMA -->|"(ExMa_branch || ExMa_jump) && ExMa_write"| BTB
+    EXMA["EX/MEM (ExMa_pc_out, jump_target, taken)"] -->|"ExMa_branch && icache_hit"| BPB
+    EXMA -->|"(ExMa_branch || ExMa_jump) && icache_hit"| BTB
 ```
 
 ### BPB 2-Bit Saturating Counter FSM
@@ -205,7 +205,7 @@ stateDiagram-v2
     HIGH_1 --> HIGH_1: Taken
 ```
 
-- **Note on jumps:** `pred_pc` selects `btb_out` on `btb_hit && branch_pred`; since `bpb` only trains on `ExMa_branch`, `JAL`/`JALR` are not guaranteed `branch_pred = 1` on a BTB hit (see [Known Limitations](#known-limitations)).
+- **Unconditional jump prediction:** Uses the tagged BTB's 1-bit `is_jump` flag (`pred_taken = btb_hit && (btb_is_jump || branch_pred)`), keeping `bpb` strictly for conditional branches. *(Indirect `JALR` targets still use the last recorded BTB target until a Return Address Stack is added.)*
 
 ---
 
@@ -332,7 +332,7 @@ Supports **37 of 40** RV32I base integer instructions (**all user-level compute,
 
 ## Verification & Performance Evaluation
 
-### Unit Testbenches (**97 / 97 PASS, 0 FAIL**)
+### Unit Testbenches (**105 / 105 PASS, 0 FAIL**)
 
 | Testbench | Checks | Coverage |
 | :--- | :---: | :--- |
@@ -341,9 +341,17 @@ Supports **37 of 40** RV32I base integer instructions (**all user-level compute,
 | `control_unit_tb.sv` | **40 / 40** | 26 RV32I instructions + `immsel`, `load_sel`, `store_sel` |
 | `regfile_tb.sv` | **6 / 6** | `posedge` writes, WB→ID bypass, `x0 = 0`, dual-port read |
 | `bpb_tb.sv` | **11 / 11** | Full 2-bit saturating FSM transitions, hold on `ex_branch = 0`, index isolation |
+| `btb_tb.sv` | **8 / 8** | Reset empty, branch/jump `is_jump` bit, tag-mismatch gating, hold, branch↔jump overwrite |
 | `imem_tb.sv` | **6 / 6** | Instruction memory initialization & word fetch |
 | `dmem_tb.sv` | **5 / 5** | Data memory init reads & synchronous writes |
 | `dmem_cache_tb.sv` | **8 / 8** | Cold miss, fill hit, dirty store hit, conflict eviction & writeback (`Hits=4, Misses=3, Evictions=1`) |
+
+### Directed Full-Core Jump & Hazard Testbenches (**29 / 29 PASS, 0 FAIL**)
+
+| Testbench | Checks | Coverage |
+| :--- | :---: | :--- |
+| `jal_fwd_tb.sv` | **14 / 14** | 3-iteration loop covering `JAL → rs1`/`rs2`/`beq`/`sw` and `JALR` (LSB=1 masked) immediate `rd` forwarding, BTB `is_jump` repeat prediction (`20` hits, `0` mispreds), and `BPB[5..9]` untouched (`2'b00`) |
+| `lw_jalr_tb.sv` | **15 / 15** | Cold-miss + dirty-eviction `lw → jalr` (`1` stall), reload `lw → jalr` (`1` stall), `lw → nop → jalr` (`0` stalls), and `lw → addi x5 → jalr` (`forwardA_ex` beats `forwardA_ma`, `0` stalls) |
 
 ### Full-Core Two-Phase RV32I Benchmark (`topmodule_tb.sv` & `cache_statistics_tb.sv`)
 
@@ -381,19 +389,20 @@ Milestones in `Images/`: **`100 MHz`** → **`125 MHz`** → **`133.3 MHz`** (po
 | Metric | Value |
 | :--- | ---: |
 | Target Frequency / Clock Period | **160.0 MHz** / `6.250 ns` |
-| Worst Negative Slack (WNS) | **`+0.003 ns`** (`0 / 6,721` failing) |
-| Worst Hold Slack (WHS) | **`+0.026 ns`** (`0 / 6,721` failing) |
-| Worst Pulse Width Slack (WPWS) | **`+1.995 ns`** (`0 / 2,557` failing) |
-| Estimated Max Frequency | **~160.1 MHz** |
+| Worst Negative Slack (WNS) | **`+0.125 ns`** (`0 / 6,915` failing) |
+| Worst Hold Slack (WHS) | **`+0.048 ns`** (`0 / 6,915` failing) |
+| Worst Pulse Width Slack (WPWS) | **`+1.995 ns`** (`0 / 2,653` failing) |
+| Estimated Max Frequency | **~163.3 MHz** *(attempt at `6.000 ns` / `166.7 MHz` hit routing congestion: `-0.418 ns` WNS, `661` failing)* |
 
-### Post-Route Critical Path Breakdown
+### Post-Route Critical Path Breakdown (`6.250 ns` / `160.0 MHz` Run)
 
 | Rank | Slack | Source → Destination | Logic Levels | Data Delay | Logic / Route Split |
 | :---: | :---: | :--- | :---: | :---: | :--- |
-| **#1** | `+0.003 ns` | `data_cache/cache_tag_reg[12][6]/C` → `dmem_cache_reg_0_15_15_15/SP/I` | `7` (`LUT4, LUT5, 3×LUT6, F7, F8`) | `5.925 ns` | **`1.347 ns` (22.7%)** / **`4.578 ns` (77.3%)** |
-| **#2** | `+0.005 ns` | `ExMa_reg/ExMa_alu_output_reg[21]/C` → `branch_target_buffer/tag_reg[6][16]/CE` | `8` (`2×LUT4, 4×LUT6, F7, F8`) | `6.107 ns` | **`1.513 ns` (24.8%)** / **`4.594 ns` (75.2%)** |
+| **#1** | `+0.125 ns` | `ExMa_reg/ExMa_alu_output_reg[12]/C` → `data_cache/dmem_cache_reg_0_15_0_0/SP/I` | `7` (`LUT4, 3×LUT6, 2×MUXF7, MUXF8`) | `5.742 ns` | **`1.522 ns` (26.5%)** / **`4.220 ns` (73.5%)** |
+| **#2** | `+0.155 ns` | `MaWb_reg/MaWb_wbsel_reg[0]/C` → `ExMa_reg/ExMa_alu_output_reg[25]/D` | `7` (`LUT3, LUT5, 5×LUT6`) | `6.009 ns` | **`1.168 ns` (19.4%)** / **`4.841 ns` (80.6%)** |
+| **#3** | `+0.161 ns` | `ExMa_reg/ExMa_alu_output_reg[12]/C` → `ExMa_reg/ExMa_alu_output_reg[9]_rep__1/CE` | `7` (`2×LUT4, 3×LUT6, MUXF7, MUXF8`) | `5.788 ns` | **`1.400 ns` (24.2%)** / **`4.388 ns` (75.8%)** |
 
-Because routing already accounts for **~77%** of the critical path, further single-cycle LUT trimming has diminishing returns; moving past `200 MHz` requires splitting **`MEM`** into two stages (tag/lookup vs. data/align) and registering/floorplanning high-fanout nets.
+All three top paths sit within `36 ps` of each other and routing accounts for **73.5%–80.6%** of delay; moving past `165–170 MHz` on Artix-7 `-2` requires splitting **`MEM`** into two stages (tag/lookup vs. data/align) rather than further single-cycle LUT trimming.
 
 ### Key Optimizations Applied (`133.3 MHz → 160.0 MHz`)
 
@@ -405,22 +414,21 @@ Because routing already accounts for **~77%** of the critical path, further sing
 | 3-bit-grouped LUT6 tag compares | Replaced 26-bit `CARRY4×3` equality chains across `data_cache`, `btb`, and `instr_cache` |
 | Parallel compare-then-mux D-cache | `line_hit[15:0]` → 16:1 1-bit mux cut `F7/F8` muxes **`211 → 159`** |
 | Unconditional `rep_addr` / `rep_data` latch | Removed `dcache_hit` from eviction registers' `CE` pin (`rep_valid` gates writes) |
-| Synchronous flush/stall clears | Eliminated **`LUTAR-1` warnings (`2 → 0`)** (`664` async-rst + `1,547` sync-rst FFs) |
+| Gate `bpb`/`btb` on `icache_hit` | Severed redundant `dcache_hit → IdEx_write → btb/CE` path (`386 → 21` failing endpoints) |
+| `max_fanout = 16` on `ExMa_alu_output` | Halved `addr` fanout into the 16 parallel tag comparators; closed `160 MHz` at **`+0.125 ns`** (`0` failing, no `post_route_phys_opt` needed) |
+| Synchronous flush/stall clears | Eliminated **`LUTAR-1` warnings (`2 → 0`)** |
 | `posedge` regfile + WB→ID bypass | Eliminated half-cycle `negedge` timing paths |
-| Register-only `max_fanout` | Constrained `IdEx_*` (`16`) and `ExMa_alu_output` (`32`) while letting Vivado fold comb nets |
-| `Performance_ExplorePostRoutePhysOpt` | Closed final `+0.003 ns` slack at `160.0 MHz` |
+| `Performance_ExplorePostRoutePhysOpt` | Implementation strategy targeting `6.250 ns` (`160.0 MHz`) |
 
-### Resource Utilization & Power
+### Resource Utilization (`160.0 MHz` Run) & Power *(Prior Baseline)*
 
-| Resource | Used | Available | Util% | Power Component | Power (W) |
+| Resource | Used | Available | Util% | Power Component *(prior 160 MHz baseline)* | Power (W) |
 | :--- | ---: | ---: | ---: | :--- | ---: |
-| Slice LUTs | `2,303` | `133,800` | `1.72%` | Clocks | `0.008` |
-| — LUT as Logic | `2,003` | `133,800` | `1.50%` | Slice Logic + Signals + I/O | `0.002` |
+| Slice LUTs | `2,398` | `133,800` | `1.79%` | Clocks | `0.008` |
+| — LUT as Logic | `2,098` | `133,800` | `1.57%` | Slice Logic + Signals + I/O | `0.002` |
 | — LUT as Distributed RAM | `300` | `46,200` | `0.65%` | **Total Dynamic** | **`0.010`** |
-| Slice Registers (FFs) | `2,211` | `267,600` | `0.83%` | **Device Static** | **`0.131`** |
-| `CARRY4` / `F7` / `F8` | `53` / `121` / `38` | — | — | **Total On-Chip** | **`0.140`** |
-| Occupied Slices / Control Sets | `751` / `44` | `33,450` | `2.25%` | Junction Temp (`Tj`) | `25.3 °C` |
-| BRAM / DSP / Latches | `0` / `0` / `0` | `365` / `740` | `0.00%` | | |
+| Slice Registers (FFs) | `2,308` | `267,600` | `0.86%` | **Device Static** | **`0.131`** |
+| BRAM / DSP | `0` / `0` | `365` / `740` | `0.00%` | **Total On-Chip** | **`0.140`** |
 
 ### Milestone Screenshots (Prior Runs)
 
@@ -431,15 +439,12 @@ Because routing already accounts for **~77%** of the critical path, further sing
 
 ## Known Limitations
 
-- **Unconditional jump prediction:** `pred_pc` gates BTB hits on `branch_pred`, and `bpb` trains only on `ExMa_branch` — `JAL`/`JALR` aren't guaranteed predicted-taken on a BTB hit unless a 1-bit `is_jump` flag is added to the BTB.
-- **Forwarding from a predicted-taken `JAL`/`JALR`:** `forwardA_ex`/`forwardB_ex` exclude `IdEx_memread` but not `IdEx_jump`, so if a `JAL`/`JALR` were predicted taken by the BTB and the very first target instruction immediately read `rd` (e.g., `ra`), it would forward `ExMa_alu_output` (target) instead of `ExMa_pc_add` (`pc+4`). Adding `&& !IdEx_jump` (or forwarding `ExMa_pc_add`) closes this corner case.
 - **Registered writeback latency (module-level interface note):** `rep_valid`, `rep_addr`, and `rep_data` are registered on the miss cycle (`T`), so `data_mem` commits the eviction on the clock edge ending `T+1`. Inside this pipeline this is **safe** because `cache_stall` holds the missing instruction in `EX/MEM` during `T+1`, so a following instruction cannot miss on the evicted address until `T+2` (after `dmem` is updated). If `dmem_cache` were reused in a 0-cycle-refill or un-stalled interface, a 1-entry writeback bypass (`(rep_valid && rep_addr == addr) ? rep_data : dmem[addr>>2]`) would be needed.
-- **Conservative `jalr_load_hazard`:** Inserts a second stall cycle when a load is in `EX/MEM` behind `JALR` in `ID`, even though `forwardA_ma` already forwards `wb`.
 - **`IfId` flush value:** Flushes `IfId_instr` to `32'd0` rather than `NOP` (`32'h00000013`), causing `immsel = 3'bXXX` during flushed cycles (architecturally harmless since write/branch/mem controls are `0` and `rd = 0`, though `NOP` is cleaner for X-propagation).
 - **Testbench jump-counter detail:** `topmodule_tb.sv` compares `dut.ExMa_alu_output` rather than `dut.jump_target` (unmasked bit 0) when counting `jump_mispred`; unaffected by the two-phase benchmark (`Jumps = 0`).
-- **Tight timing margin & unconstrained I/O:** `+0.003 ns` WNS meets internal `clk → clk` slow-corner STA but has minimal production margin; `clock_constraint.xdc` omits `set_input_delay`/`set_output_delay`, pin/IOSTANDARD constraints, and a 2-FF reset synchronizer (`33` `TIMING-18` warnings on `rst`/`rout[31:0]`, plus expected `NSTD-1`/`UCIO-1` critical warnings and `CFGBVS-1` warning before bitstream generation).
+- **Unconstrained I/O & routing ceiling:** `160.0 MHz` closes cleanly (`+0.125 ns` WNS, `0` failing), while `6.000 ns` (`166.7 MHz`) hits a routing cliff (`-0.418 ns`, `661` failing). `clock_constraint.xdc` omits `set_input_delay`/`set_output_delay`, pin/IOSTANDARD constraints, and a 2-FF reset synchronizer (`33` `TIMING-18` warnings on `rst`/`rout[31:0]`, plus expected `NSTD-1`/`UCIO-1`/`CFGBVS-1` notices in the prior baseline).
 - **Small combinational backing memory:** `imem` and `dmem` are `1 KB` distributed LUTRAM (`$readmemh` init) rather than synchronous-read BRAMs.
-- **Screenshots:** Visual screenshots in `Images/` reflect the `133.3 MHz` baseline; `160.0 MHz` metrics are taken directly from `risc-v.runs/impl_1/*`.
+- **Screenshots:** Visual screenshots in `Images/` reflect the `133.3 MHz` baseline; `160.0 MHz` metrics are taken directly from Vivado post-route timing and utilization reports.
 
 ---
 
@@ -459,7 +464,7 @@ risc-v/
 │   │   ├── mux2.sv / mux3.sv / mux4.sv / adder.sv / pc.sv
 │   │   ├── instruction_mem.mem      # Two-phase RV32I benchmark (37 instructions)
 │   │   └── data_mem.mem             # Initial data memory contents
-│   ├── sim_1/new/                   # 8 unit testbenches + topmodule_tb + cache_statistics_tb
+│   ├── sim_1/new/                   # 9 unit testbenches + topmodule_tb, cache_statistics_tb, jal_fwd_tb, lw_jalr_tb
 │   └── constrs_1/new/
 │       └── clock_constraint.xdc     # 6.250 ns (160.0 MHz) clock constraint
 ├── Images/                          # architecture_v2.svg + 100/125/133 MHz screenshots
@@ -471,12 +476,12 @@ risc-v/
 ### Quick Start (Vivado 2025.2)
 
 1. Open `risc-v.xpr` in **Vivado 2025.2** (`xc7a200tfbg676-2`).
-2. **Simulate:** Set `topmodule_tb`, `cache_statistics_tb`, or any unit `*_tb` as simulation top and run Behavioral Simulation.
+2. **Simulate:** Set `topmodule_tb`, `cache_statistics_tb`, `jal_fwd_tb`, `lw_jalr_tb`, `btb_tb`, or any unit `*_tb` as simulation top and run Behavioral Simulation.
 3. **Synthesize & Implement:** Run Synthesis and Implementation (`Performance_ExplorePostRoutePhysOpt`) against `clock_constraint.xdc` (`6.250 ns` / `160.0 MHz`).
 
 ### Planned Next Steps
 
-- `gshare` / global-history branch predictor + `is_jump` bit in BTB + Return Address Stack
+- `gshare` / global-history branch predictor + Return Address Stack (for indirect `JALR` returns)
 - 1-entry writeback bypass buffer in `data_mem` & flush `IfId_instr` to `32'h00000013`
 - 6-stage pipeline (split `MEM` into tag/lookup vs. data/align) targeting `200+ MHz`
 - Synchronous-read BRAMs, RV32M (DSP48), CSRs/traps, and board-level UART + I/O constraints
