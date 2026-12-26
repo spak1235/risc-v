@@ -41,7 +41,7 @@ module ExMa(
     input jump,
     input ExMa_write,
     
-    (* max_fanout = 32 *) output reg [31:0] ExMa_alu_output,
+    (* max_fanout = 16 *) output reg [31:0] ExMa_alu_output,
     output reg [31:0] ExMa_datab,
     output reg ExMa_memrw,
     output reg [2:0] ExMa_load_sel,

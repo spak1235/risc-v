@@ -43,6 +43,8 @@ module topmodule(
     wire [31:0] f_pc;
     wire [31:0] pf_pc;
     wire btb_hit;
+    wire btb_is_jump;
+    wire pred_taken;
     wire icache_hit;
 
     wire [31:0] predicted_pc;
@@ -134,7 +136,6 @@ module topmodule(
     wire [1:0] wbsel;
     
     wire stall;
-    wire jalr_load_hazard;
     
     // wire flush_ex   = IdEx_jump || (IdEx_branch && taken_branch  &&  IdEx_pred_taken && (alu_output != IdEx_pred_target)) || (IdEx_branch && taken_branch  && !IdEx_pred_taken) || (IdEx_branch && !taken_branch &&  IdEx_pred_taken);
 
@@ -154,8 +155,7 @@ module topmodule(
     assign alu_bsel = (bsel) ? 2'b11 : forwardB;
 
     assign cache_stall = !icache_hit || ((!dcache_hit)&&(ExMa_memread||ExMa_memrw));
-    assign jalr_load_hazard = (IfId_instr[6:0] == 7'b1100111) && ExMa_memread && (ExMa_addrd != 5'd0) && (ExMa_addrd == IfId_instr[19:15]);
-    assign stall = (IdEx_memread && ((IdEx_addrd == IfId_instr[19:15]) || (IdEx_addrd == IfId_instr[24:20])) && (IdEx_addrd != 5'd0)) || jalr_load_hazard;
+    assign stall = (IdEx_memread && ((IdEx_addrd == IfId_instr[19:15]) || (IdEx_addrd == IfId_instr[24:20])) && (IdEx_addrd != 5'd0));
 
     assign pc_write  = ((!stall) || flush) && (!cache_stall);
     assign IfId_write  = (!stall);
@@ -163,8 +163,10 @@ module topmodule(
     assign ExMa_write  = (!cache_stall);
     assign MaWb_write  = (!cache_stall);
 
+    assign pred_taken = btb_hit && (btb_is_jump || branch_pred);
+
     //information fetch
-    mux2 pred_pc(pc_add, btb_out, btb_hit && branch_pred, next_pc);
+    mux2 pred_pc(pc_add, btb_out, pred_taken, next_pc);
     mux2 correct_pc(ExMa_pc_add, jump_target, pcsel, pf_pc);
     mux2 final_pc(next_pc, pf_pc, flush, f_pc);
 
@@ -172,13 +174,13 @@ module topmodule(
     adder pc_4(pc_out, 32'd4, 1'b0, pc_add, pc_add_cout);
     imem_cache instruction_memory(clk, rst, pc_out, instr, icache_hit);
 
-    bpb branch_predictor(clk, rst, ExMa_taken_branch, ExMa_pc_out, ExMa_branch && ExMa_write, pc_out, branch_pred);
-    btb branch_target_buffer(clk, rst, jump_target, ExMa_pc_out, pc_out, (ExMa_branch || ExMa_jump) && ExMa_write, btb_out, btb_hit);
+    bpb branch_predictor(clk, rst, ExMa_taken_branch, ExMa_pc_out, ExMa_branch && icache_hit, pc_out, branch_pred);
+    btb branch_target_buffer(clk, rst, jump_target, ExMa_pc_out, pc_out, (ExMa_branch || ExMa_jump) && icache_hit, ExMa_jump, btb_out, btb_hit, btb_is_jump);
 
     assign pred_target = btb_out;
 
     // IfId flushed on both EX and ExMa flush
-    IfId IfId_reg(clk, rst, flush, pc_out, pc_add, instr, btb_hit&&branch_pred, pred_target, IdEx_write, IfId_write, IfId_pc_out, IfId_pc_add, IfId_instr, IfId_pred_taken, IfId_pred_target);
+    IfId IfId_reg(clk, rst, flush, pc_out, pc_add, instr, pred_taken, pred_target, IdEx_write, IfId_write, IfId_pc_out, IfId_pc_add, IfId_instr, IfId_pred_taken, IfId_pred_target);
 
     //information decode
     regfile registers(clk, IfId_instr[19:15], IfId_instr[24:20], MaWb_addrd, wb, MaWb_regwen, dataA, dataB);
@@ -193,12 +195,14 @@ module topmodule(
     IdEx_dataA, IdEx_dataB, IdEx_imm_instr, IdEx_pc_out, IdEx_pc_add, IdEx_funct3, IdEx_addrd, IdEx_addra, IdEx_addrb, IdEx_regwen, IdEx_asel, IdEx_bsel, IdEx_alusel, IdEx_memrw, IdEx_load_sel, IdEx_store_sel, IdEx_wbsel, IdEx_branch, IdEx_jump, IdEx_memread, IdEx_pred_taken, IdEx_pred_target, IdEx_forwardA, IdEx_forwardB, IdEx_alu_asel, IdEx_alu_bsel);
 
     //information execute
-    branch_comparator branch_comp(a_selin, b_selin, IdEx_funct3, taken_branch);
-    mux3 a_forwad(IdEx_dataA, ExMa_alu_output, wb, IdEx_forwardA, a_selin);
-    mux4 a_select(IdEx_dataA, ExMa_alu_output, wb, IdEx_pc_out, IdEx_alu_asel, asel_out);
+    wire [31:0] exma_fwd_data = ExMa_jump ? ExMa_pc_add : ExMa_alu_output;
 
-    mux3 b_forwad(IdEx_dataB, ExMa_alu_output, wb, IdEx_forwardB, b_selin);
-    mux4 b_select(IdEx_dataB, ExMa_alu_output, wb, IdEx_imm_instr, IdEx_alu_bsel, bsel_out);
+    branch_comparator branch_comp(a_selin, b_selin, IdEx_funct3, taken_branch);
+    mux3 a_forwad(IdEx_dataA, exma_fwd_data, wb, IdEx_forwardA, a_selin);
+    mux4 a_select(IdEx_dataA, exma_fwd_data, wb, IdEx_pc_out, IdEx_alu_asel, asel_out);
+
+    mux3 b_forwad(IdEx_dataB, exma_fwd_data, wb, IdEx_forwardB, b_selin);
+    mux4 b_select(IdEx_dataB, exma_fwd_data, wb, IdEx_imm_instr, IdEx_alu_bsel, bsel_out);
     alu ALU(asel_out, bsel_out, IdEx_alusel, alu_output);
 
     assign pcsel = ExMa_jump || (ExMa_branch && ExMa_taken_branch);
